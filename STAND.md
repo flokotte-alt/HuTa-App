@@ -4,21 +4,18 @@ Zuletzt aktualisiert: 30.11.2026
 
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
-Stand am 30.11. gegen 17 Uhr: **Beide Builds 0.4.0 sind fertig. iPhone ist hochgeladen, Android noch nicht.**
+Stand am 30.11. abends: **Version 0.4.0 ist für iPhone und Android gebaut und hochgeladen.** Auf keinem Gerät getestet.
 
 - iPhone: Build 6 (`c394aafa-c724-4a39-9992-f687666f75bd`) ging an App Store Connect (Submission
   `38e0f4e6-7c4f-4578-b63f-11eeba50df69`). Apples Verarbeitung und die Anzeige in TestFlight sind nicht geprüft.
-- Android: Versionscode 3 (`4f1c3f34-cfe8-405e-97de-b4ffaa2acd30`), Firebase-Datei laut Build-Log verwendet.
-  Datei: https://expo.dev/artifacts/eas/qvhDJVklR2NttKsGGUkvvVMHbPCaIqrptqwnDTPkzXQ.aab
+- Android: Versionscode 3 (`4f1c3f34-cfe8-405e-97de-b4ffaa2acd30`), im internen Play-Test (Submission
+  `f2c3a7bd-1aaa-4e85-a947-0fb76164bd7c`, Status "completed"). Firebase-Datei laut Build-Log verwendet.
+  Die Anzeige in der Play Console ist nicht geprüft.
 
-1. **Android hochladen.** Der automatische Upload scheiterte, weil bei Expo der Play-Schlüssel fehlt. Florian hat den
-   Upload am 30.11. erlaubt. Entweder den Schlüssel einrichten (siehe unten), dann
-   `npx.cmd eas-cli submit --platform android --profile preview --id 4f1c3f34-cfe8-405e-97de-b4ffaa2acd30`,
-   oder die `.aab` von Hand in der Play Console in den internen Test laden.
-2. TestFlight ansehen: Build 6 da und für die Gruppe "Team (Expo)" freigegeben?
-3. **Auf den Handys testen** (Liste unten), besonders Karte, Navigation und Push.
-4. Daten nachtragen (E-Mails, "Kunde seit", feste Tage, Stationen), Passwort ändern.
-5. **Entscheidungen prüfen** (`UMSETZUNG.md`, Abschnitt 7). Kurzfassung wurde Florian am 30.11. gezeigt, noch keine Antwort.
+1. TestFlight und Play Console ansehen: Ist 0.4.0 für die Tester sichtbar?
+2. **Auf den Handys testen** (Liste unten), besonders Karte, Navigation und Push.
+3. Daten nachtragen (E-Mails, "Kunde seit", feste Tage, Stationen), Passwort ändern.
+4. **Entscheidungen prüfen** (`UMSETZUNG.md`, Abschnitt 7). Kurzfassung wurde Florian am 30.11. gezeigt, noch keine Antwort.
 
 ### Florian: kurz nachsehen (am 30.11. angeleitet, von Claude nicht prüfbar)
 
@@ -32,13 +29,12 @@ Stand am 30.11. gegen 17 Uhr: **Beide Builds 0.4.0 sind fertig. iPhone ist hochg
 - Google Cloud läuft im kostenlosen Testzeitraum (Banner am 30.11.: noch rund 62 Tage).
   Rechtzeitig auf ein bezahltes Konto umstellen, sonst fällt die Karte aus. Budget mit Warnung anlegen.
 
-### Android-Upload automatisch machen (einmalig, noch offen)
+### Uploads
 
-1. Google Cloud, Projekt `huta-push`: "Google Play Android Developer API" aktivieren.
-2. Play Console, "Nutzer und Berechtigungen": `firebase-adminsdk-fbsvc@huta-push.iam.gserviceaccount.com` einladen,
-   nur App Huta, Recht zum Veröffentlichen in Test-Tracks.
-3. `npx.cmd eas-cli credentials --platform android`, Profil `preview`, "Google Service Account", Schlüssel für
-   **Play Store Submissions**, vorhandenen `huta-push`-Schlüssel auswählen.
+Beide Uploads gehen seit dem 30.11. per Befehl:
+`npx.cmd eas-cli submit --platform ios|android --profile preview --latest`.
+Für Android nutzt Expo das Dienstkonto `firebase-adminsdk-fbsvc@huta-push.iam.gserviceaccount.com`
+(in der Play Console für die App eingeladen, Schlüssel bei Expo für "Play Store Submissions" zugewiesen).
 
 ## Was am 30.11. gemacht wurde
 
@@ -51,6 +47,7 @@ Stand am 30.11. gegen 17 Uhr: **Beide Builds 0.4.0 sind fertig. iPhone ist hochg
 - Push-Schlüssel (FCM V1) bei Expo hochgeladen und `de.dogworker.huta` zugewiesen. Schlüsseldatei aus "Downloads"
   gelöscht (nachgeprüft). Dafür war die Organisationssperre für `huta-push` vorübergehend aufgehoben.
 - Version auf 0.4.0 erhöht, Typprüfung und App-Konfiguration ohne Fehler, beide Builds um 16:11 Uhr gestartet.
+- Play-Zugang für Uploads eingerichtet, beide Builds hochgeladen.
 
 ## Zugänge und Kennungen (ohne Passwörter)
 
@@ -84,7 +81,7 @@ Stand am 30.11. gegen 17 Uhr: **Beide Builds 0.4.0 sind fertig. iPhone ist hochg
 
 ## Aufgaben für Claude
 
-1. Android 0.4.0 hochladen (siehe oben).
+1. Sichtbarkeit von 0.4.0 in TestFlight und im Play-Test mit Florian prüfen.
 2. Auf Geräten testen, Änderungswünsche umsetzen.
 3. Falls gewünscht: Videos auch auf Android verkleinern (zusätzlicher nativer Baustein).
 4. Später: Dateien für App-Links auf der Website, Live-Aktivität.
