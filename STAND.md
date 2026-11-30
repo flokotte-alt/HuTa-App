@@ -4,7 +4,8 @@ Zuletzt aktualisiert: 30.11.2026
 
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
-Stand am 30.11. abends: **Version 0.4.0 ist für iPhone und Android gebaut und hochgeladen.** Auf keinem Gerät getestet.
+Stand am 30.11. abends (Sitzung beendet): **Version 0.4.0 ist für iPhone und Android gebaut und hochgeladen.**
+Laut Florian ist sie auf dem Handy angekommen (Gerät nicht genannt). **Noch nicht getestet.**
 
 - iPhone: Build 6 (`c394aafa-c724-4a39-9992-f687666f75bd`) ging an App Store Connect (Submission
   `38e0f4e6-7c4f-4578-b63f-11eeba50df69`). Apples Verarbeitung und die Anzeige in TestFlight sind nicht geprüft.
@@ -12,10 +13,11 @@ Stand am 30.11. abends: **Version 0.4.0 ist für iPhone und Android gebaut und h
   `f2c3a7bd-1aaa-4e85-a947-0fb76164bd7c`, Status "completed"). Firebase-Datei laut Build-Log verwendet.
   Die Anzeige in der Play Console ist nicht geprüft.
 
-1. TestFlight und Play Console ansehen: Ist 0.4.0 für die Tester sichtbar?
-2. **Auf den Handys testen** (Liste unten), besonders Karte, Navigation und Push.
+1. **Auf den Handys testen** (Liste unten), besonders Karte, Navigation und Push.
+2. Klären, ob 0.4.0 auf beiden Geräten (iPhone und Android) da ist.
 3. Daten nachtragen (E-Mails, "Kunde seit", feste Tage, Stationen), Passwort ändern.
 4. **Entscheidungen prüfen** (`UMSETZUNG.md`, Abschnitt 7). Kurzfassung wurde Florian am 30.11. gezeigt, noch keine Antwort.
+5. Die Punkte unter "kurz nachsehen" (Absicherung in Google).
 
 ### Florian: kurz nachsehen (am 30.11. angeleitet, von Claude nicht prüfbar)
 
@@ -81,10 +83,9 @@ Für Android nutzt Expo das Dienstkonto `firebase-adminsdk-fbsvc@huta-push.iam.g
 
 ## Aufgaben für Claude
 
-1. Sichtbarkeit von 0.4.0 in TestFlight und im Play-Test mit Florian prüfen.
-2. Auf Geräten testen, Änderungswünsche umsetzen.
-3. Falls gewünscht: Videos auch auf Android verkleinern (zusätzlicher nativer Baustein).
-4. Später: Dateien für App-Links auf der Website, Live-Aktivität.
+1. Florian beim Testen auf den Geräten begleiten, Änderungswünsche umsetzen.
+2. Falls gewünscht: Videos auch auf Android verkleinern (zusätzlicher nativer Baustein).
+3. Später: Dateien für App-Links auf der Website, Live-Aktivität.
 
 ## Aufgaben für Florian
 
