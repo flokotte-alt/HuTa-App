@@ -53,8 +53,8 @@ npx.cmd eas-cli build --platform ios --profile preview
 
 Prüf-Build ohne echte Schlüssel (nur ob alles zusammenbaut): `--profile kompiliertest`.
 
-iPhone-Test ohne Google-Schlüssel (TestFlight): `--profile ohne-google`. Karte und Navigation sind darin
-abgeschaltet. Ein echter Schlüssel braucht danach eine höhere Versionsnummer als 0.3.0.
+Das Profil `ohne-google` (iPhone-Test ohne Google, Version 0.3.0) ist seit dem 30.11. nicht mehr nutzbar, weil
+echte Google-Schlüssel bei Expo liegen. Ab Version 0.4.0 wird mit `preview` gebaut.
 
 ## Datenbank und Server
 

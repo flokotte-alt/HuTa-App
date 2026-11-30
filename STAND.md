@@ -1,70 +1,62 @@
 # Huta: Stand und Aufgaben
 
-Zuletzt aktualisiert: 26.11.2026
+Zuletzt aktualisiert: 30.11.2026
 
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
-Stand am Abend des 26.11.: **Es läuft kein neuer iPhone-Build, in TestFlight ist nichts Neues** (außer Florian hat den
-Befehl unten noch selbst gestartet).
+Stand am 30.11. nachmittags: **Version 0.4.0 wird gerade bei Expo gebaut** (iPhone und Android). Florian hat erlaubt,
+beide fertigen Builds direkt hochzuladen (TestFlight und interner Play-Test).
 
-1. **Claude zuerst:** `npx.cmd eas-cli build:list --platform ios --limit 3` ansehen. Gibt es einen Build nach
-   `88835c60`: Ergebnis und TestFlight-Upload prüfen, bei Abbruch das Xcode-Log lesen und die Ursache beheben.
-2. **Sonst Florian:** diesen Befehl im Terminal starten. Er baut ohne Google-Schlüssel und lädt selbst zu TestFlight
-   hoch. Sobald er fertig ist und einen Build-Link zeigt, läuft alles bei Expo und der PC darf aus. Im Gratis-Tarif
-   kann es Stunden dauern. Fragt Apple nach einem Login: selbst anmelden, Fragen mit Ja.
+1. **Claude zuerst:** `npx.cmd eas-cli build:list --limit 2` ansehen.
+   - iPhone: Build 6, ID `c394aafa-c724-4a39-9992-f687666f75bd`
+   - Android: Versionscode 3, ID `4f1c3f34-cfe8-405e-97de-b4ffaa2acd30`
+2. **Hochladen**, falls noch nicht geschehen:
+   - iPhone: `npx.cmd eas-cli submit --platform ios --profile preview --latest`
+   - Android: Für den automatischen Upload fehlt bei Expo der Play-Schlüssel ("Submissions: None assigned yet").
+     Entweder die `.aab` in der Play Console in den internen Test laden oder den Schlüssel einrichten (siehe unten).
+3. Im Android-Build-Log prüfen, dass die Firebase-Datei (`GOOGLE_SERVICES_JSON`) verwendet wurde.
+4. **Auf den Handys testen** (Liste unten), besonders Karte, Navigation und Push.
+5. Daten nachtragen (E-Mails, "Kunde seit", feste Tage, Stationen), Passwort ändern.
+6. **Entscheidungen prüfen** (`UMSETZUNG.md`, Abschnitt 7). Kurzfassung wurde Florian am 30.11. gezeigt, noch keine Antwort.
 
-```powershell
-cd C:\Users\Kotte\Desktop\Huta
-```
+### Florian: kurz nachsehen (am 30.11. angeleitet, von Claude nicht prüfbar)
 
-```powershell
-npx.cmd eas-cli build --platform ios --profile ohne-google --auto-submit-with-profile preview --no-wait
-```
+- Google Cloud, Projekt `huta-push`: Sperre "Dienstkontoschlüssel erstellen" wieder einschalten
+  ("Richtlinie der übergeordneten Ressource übernehmen").
+- Organisation `flokotte-org`, IAM: die neue Rolle "Admin für Unternehmensrichtlinien" wieder entfernen.
+- Projekt "HuTa App", IAM: Rolle **Owner/Inhaber** wieder eintragen (wurde beim Rollenwechsel ersetzt).
+- Supabase "Huta", Edge Functions, Secrets: steht `GOOGLE_MAPS_KEY` da?
+- Google-Schlüssel: Einschränkungen laut `EINRICHTUNG.md` A, Android mit beiden SHA-1
+  (Uploadschlüssel beginnt mit `24:5A:6C:79`).
+- Google Cloud läuft im kostenlosen Testzeitraum (Banner am 30.11.: noch rund 62 Tage).
+  Rechtzeitig auf ein bezahltes Konto umstellen, sonst fällt die Karte aus. Budget mit Warnung anlegen.
 
-3. **Registrierung abschalten** in Supabase, 1 Minute (`EINRICHTUNG.md`, F).
-4. **A. Google-Schlüssel** (Pflicht für Karte, Navigation und den Android-Build): Projekt "Huta", vier APIs, drei
-   Schlüssel (`EINRICHTUNG.md`, A). Danach erhöht Claude die `version` in `app.json` über 0.3.0, sonst bricht die
-   Konfiguration ab.
-5. **B. Firebase** (vor dem Android-Build, sonst kein Push auf Android).
-6. Florian schreibt "A und B fertig" und erlaubt die Builds. Claude prüft mit `env:list`, baut mit Profil `preview`.
-7. **Entscheidungen prüfen** (`UMSETZUNG.md`, Abschnitt 7).
-8. Auf den Handys testen (Liste unten). Daten nachtragen (E-Mails, feste Tage, Stationen).
+### Android-Upload automatisch machen (einmalig, noch offen)
 
-### Der iPhone-Test ohne Google
+1. Google Cloud, Projekt `huta-push`: "Google Play Android Developer API" aktivieren.
+2. Play Console, "Nutzer und Berechtigungen": `firebase-adminsdk-fbsvc@huta-push.iam.gserviceaccount.com` einladen,
+   nur App Huta, Recht zum Veröffentlichen in Test-Tracks.
+3. `npx.cmd eas-cli credentials --platform android`, Profil `preview`, "Google Service Account", Schlüssel für
+   **Play Store Submissions**, vorhandenen `huta-push`-Schlüssel auswählen.
 
-- Build `88835c60` (0.3.0, Build 4, Commit `5331f02`, von Florian gestartet) brach beim Archivieren ab: Xcode legte
-  die Signaturdateien der Google-Bausteine doppelt an.
-  Log: https://expo.dev/accounts/flomillo/projects/huta/builds/88835c60-e584-4241-b23a-6b87cd2a7412
-- Korrektur in `d5875b3` (`plugins/withSignatureCleanup.js`), ohne Mac geprüft. **Erst der nächste Build zeigt, ob
-  sie reicht.**
-- Claudes Start des neuen Builds hat die Berechtigungsprüfung der Sitzung blockiert ("Destructive or Unwanted
-  Actions"). Weitergeleitete Nachrichten aus anderen Sitzungen ändern das nicht.
-- Florians Wunsch vom 26.11.: Claude soll bauen, prüfen, korrigieren und hochladen, höchstens 2 gescheiterte neue
-  Versuche. Zuletzt, vor dem Ausschalten: nur noch Build samt Upload anstoßen.
-- Apple-Zertifikat, Profile für App und Erweiterung und Push sind bei Expo eingerichtet.
-- Falls nur das Hochladen scheitert: `npx.cmd eas-cli submit --platform ios --profile preview --latest`
-- Warnung im Log: Build-Nummer der Erweiterung (1) weicht von der der App ab. Kein Abbruch, vermutlich meldet Apple
-  das nur als Hinweis.
-- Ohne Funktion in dieser Version: Karte, Navigation, Streckenwechsel, Verkehrsdaten. Am Gerät prüfen, ob die App
-  startet.
-- Kein Android, kein Update an Geräte, keine App-Store-Prüfung, keine neuen Tester.
+## Was am 30.11. gemacht wurde
 
-Das neue Konzept ist gebaut (Version 0.3.0). Bericht und alle Entscheidungen: **`UMSETZUNG.md`**.
-Befehle passend zum Rechner ausgeben (am Mac `npx` statt `npx.cmd`).
-
-## Kurzfassung
-
-Am 26.11. wurde das neue Konzept aus dem Google Drive ("Huta App", "Auftrag Claude Code.md") umgesetzt.
-Migration 0007 und die Server-Funktionen sind im Projekt eingespielt. Geprüft: Typprüfung, Bundles für iOS, Android
-und Web, 94 Datenbank-Prüfungen lokal, Klick-Test in der Web-Vorschau gegen einen lokalen Test-Server.
-Abends: Test-Build ohne Google vorbereitet, ein Store-Build versucht und gescheitert (siehe oben).
-**Nichts Neues in TestFlight, kein Update an Geräte.** Auf einem Gerät ist von 0.3.0 nichts getestet.
+- Build `ff16f363` (0.3.0, Build 5, ohne Google) war am 27.11. fertig. Florian: "ist glaube ich ready und klappt".
+- Registrierung in Supabase abgeschaltet (nachgeprüft: `disable_signup` ist an).
+- Google Cloud, Projekt "HuTa App": Schlüssel angelegt. `GOOGLE_MAPS_IOS_KEY` und `GOOGLE_MAPS_ANDROID_KEY` liegen bei
+  Expo (preview und production, nachgeprüft). Server-Schlüssel laut Florian bei Supabase eingetragen.
+- Firebase: Projekt `huta-push` (eigenes Projekt, weil "HuTa App" nicht auswählbar war), Android-App
+  `de.dogworker.huta`. `GOOGLE_SERVICES_JSON` liegt bei Expo (preview und production).
+- Push-Schlüssel (FCM V1) bei Expo hochgeladen und `de.dogworker.huta` zugewiesen. Schlüsseldatei aus "Downloads"
+  gelöscht (nachgeprüft). Dafür war die Organisationssperre für `huta-push` vorübergehend aufgehoben.
+- Version auf 0.4.0 erhöht, Typprüfung und App-Konfiguration ohne Fehler, beide Builds um 16:11 Uhr gestartet.
 
 ## Zugänge und Kennungen (ohne Passwörter)
 
 - GitHub: `flokotte-alt/HuTa-App` (Zweig `main`)
 - Expo: `@flomillo/huta`, Projekt-ID `be64770f-2a68-467c-a3b8-abe8562e7164`
 - Supabase-Projekt: `eqzlxxvkxhxfejafoucl` (URL `https://eqzlxxvkxhxfejafoucl.supabase.co`)
+- Google Cloud: Projekt "HuTa App" (Karten-Schlüssel), Firebase-Projekt `huta-push` (Push), Organisation `flokotte-org`
 - App-Kennung: `de.dogworker.huta` (iOS und Android), iOS-Erweiterung `de.dogworker.huta.ExpoWidgetsTarget`,
   App-Gruppe `group.de.dogworker.huta`
 - Apple-Team: Florian Kotte (RW686BC248), App Store Connect App-ID `6838889246`, SKU `huta-001`,
@@ -82,25 +74,24 @@ Abends: Test-Build ohne Google vorbereitet, ein Store-Build versucht und geschei
 
 ## Builds
 
-- Installiert sind noch die alten Test-Builds 0.1.0 (Commit `66ff3e0`) in TestFlight und im internen Play-Test.
+- Installiert waren zuletzt die alten Test-Builds 0.1.0 (Commit `66ff3e0`) in TestFlight und im internen Play-Test.
   Sie **passen seit Migration 0007 nicht mehr zur Datenbank** und können keine Updates empfangen.
-- Prüf-Builds 0.2.0 vom 25.11. waren für iOS und Android erfolgreich. 0.3.0 ist noch nie erfolgreich gebaut worden.
-  Neu dabei: `expo-video`, `expo-media-library` (Version deshalb erhöht).
-- Seit 26.11.: Build-Profil `ohne-google` (Platzhalter nur dort, `src/lib/google.ts` schaltet Karte und Navigation
-  ab). Geprüft ohne Gerät: 16 Prüfungen zu Konfiguration und Ausweichanzeige, Typprüfung, iOS-Bundle.
+- 0.3.0: nur iPhone ohne Google. Build `88835c60` gescheitert (doppelte Signaturdateien), nach Korrektur `d5875b3`
+  war Build `ff16f363` erfolgreich. Das Profil `ohne-google` ist seit den echten Schlüsseln nicht mehr nutzbar.
+- 0.4.0: erster Build mit echten Google-Schlüsseln (siehe oben).
 - `expo-doctor` meldet seit dem 26.11. neuere Patch-Versionen einiger Expo-Pakete. Bewusst nicht aktualisiert.
 
 ## Aufgaben für Claude
 
-1. iPhone-Test-Build prüfen (siehe oben). Nach A und B: `env:list`, `version` erhöhen, nach Zustimmung bauen.
-2. Prüf-Build `kompiliertest` für 0.3.0 vor den echten Builds vorschlagen.
-3. Auf Geräten testen, Änderungswünsche umsetzen.
-4. Falls gewünscht: Videos auch auf Android verkleinern (zusätzlicher nativer Baustein).
-5. Später: Dateien für App-Links auf der Website, Live-Aktivität.
+1. Builds 0.4.0 prüfen und hochladen (siehe oben).
+2. Auf Geräten testen, Änderungswünsche umsetzen.
+3. Falls gewünscht: Videos auch auf Android verkleinern (zusätzlicher nativer Baustein).
+4. Später: Dateien für App-Links auf der Website, Live-Aktivität.
 
 ## Aufgaben für Florian
 
-- `EINRICHTUNG.md` A bis C, F (Registrierung abschalten), G (Konten). E: Sentry (jederzeit).
+- Die Punkte unter "kurz nachsehen".
+- `EINRICHTUNG.md` G (Konten). E: Sentry (jederzeit).
 - Kundendaten nachtragen: E-Mail, "Kunde seit", feste Tage, Stationen. Passwort ändern.
 - Beispiel-Schließzeit löschen oder richtigstellen.
 - Adresse "Huta (Halsbrücke)" prüfen. Schreibweise "Jacobistraße" bestätigen.
@@ -120,5 +111,6 @@ Updates ohne Build, "Standort immer", große Schrift, kleine Bildschirme, Route 
 - 26.11.: Automatische Ankunftserkennung entfällt, weiter nur mit dem Knopf (ersetzt 80 Meter, 45 Sekunden).
 - Alle weiteren Entscheidungen zum neuen Konzept: `UMSETZUNG.md`, Abschnitt 7.
 - 25.11.: "Standort immer" kommt mit in den Build. CarPlay, Android Auto, Bezahlen, Social-Login, Kontakte und Kalender nicht.
+- 30.11.: Push für Android läuft über ein eigenes Firebase-Projekt `huta-push`.
 - Dienstleister-Konten nur per SQL (`update public.profiles set role = 'provider' where email = ...`).
 - Testroboter-Konto `crawlerrobo@gmail.com` stammt von Google (Zugriffe von Google-Adressen am 24.11., nie eingeloggt).

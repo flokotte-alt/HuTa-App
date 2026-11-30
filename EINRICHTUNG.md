@@ -38,19 +38,10 @@ sieht am Mac so aus:
 npx eas-cli env:set --name GOOGLE_SERVICES_JSON --type file --value "$HOME/Downloads/google-services.json" --visibility sensitive --environment preview --environment production
 ```
 
-## Vorab: iPhone-Test ohne Google
+## Stand 30.11.2026
 
-Für einen ersten Blick aufs iPhone geht es auch ohne A und B. Karte, Navigation, Streckenwechsel und Verkehrsdaten
-fehlen dann, die App zeigt Skizzen und den Knopf zur Karten-App. Statt der Befehle unter C reicht dieser eine.
-Er baut und lädt danach selbst zu TestFlight hoch. Beim Apple-Login mit deiner Apple-ID anmelden (mit **Ja**
-antworten, Passwort und Code tippst du selbst ein), alle weiteren Fragen mit **Ja**.
-
-```powershell
-npx.cmd eas-cli build --platform ios --profile ohne-google --auto-submit-with-profile preview --no-wait
-```
-
-Sobald ein echter Schlüssel bei Expo liegt, muss die Versionsnummer höher als 0.3.0 sein (Claude erhöht sie), dann
-neu bauen mit Profil `preview`.
+A und B sind erledigt, gebaut wird mit Profil `preview` ab Version 0.4.0. Die Schritte bleiben hier zum Nachschlagen.
+Was noch zu prüfen ist, steht in `STAND.md`.
 
 ## A. Google Cloud (Pflicht für Karte und Navigation)
 
@@ -84,7 +75,13 @@ npx.cmd eas-cli env:set --name GOOGLE_MAPS_ANDROID_KEY --visibility sensitive --
 
 ## B. Firebase (Push auf Android, vor dem Android-Build)
 
-1. [console.firebase.google.com](https://console.firebase.google.com), "Projekt hinzufügen", das Google-Cloud-Projekt **Huta** auswählen.
+1. [console.firebase.google.com](https://console.firebase.google.com). Benutzt wird das eigene Firebase-Projekt
+   **`huta-push`** (angelegt am 30.11.).
+
+   Meldet Google bei Schritt 4 "Das Erstellen von Schlüsseln ist nicht zulässig": In der Google Cloud bei `huta-push`
+   die Organisationsrichtlinie `disableServiceAccountKeyCreation` überschreiben (Erzwingung aus), Schlüssel erzeugen,
+   danach wieder "Richtlinie der übergeordneten Ressource übernehmen". Dafür braucht das eigene Konto in der
+   Organisation die Rolle "Administrator für Organisationsrichtlinien" (danach wieder entfernen).
 2. Android-App hinzufügen, Paketname `de.dogworker.huta`, Datei `google-services.json` herunterladen (landet in "Downloads").
 3. Datei bei Expo hinterlegen:
 
