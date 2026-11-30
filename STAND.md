@@ -4,20 +4,21 @@ Zuletzt aktualisiert: 30.11.2026
 
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
-Stand am 30.11. nachmittags: **Version 0.4.0 wird gerade bei Expo gebaut** (iPhone und Android). Florian hat erlaubt,
-beide fertigen Builds direkt hochzuladen (TestFlight und interner Play-Test).
+Stand am 30.11. gegen 17 Uhr: **Beide Builds 0.4.0 sind fertig. iPhone ist hochgeladen, Android noch nicht.**
 
-1. **Claude zuerst:** `npx.cmd eas-cli build:list --limit 2` ansehen.
-   - iPhone: Build 6, ID `c394aafa-c724-4a39-9992-f687666f75bd`
-   - Android: Versionscode 3, ID `4f1c3f34-cfe8-405e-97de-b4ffaa2acd30`
-2. **Hochladen**, falls noch nicht geschehen:
-   - iPhone: `npx.cmd eas-cli submit --platform ios --profile preview --latest`
-   - Android: Für den automatischen Upload fehlt bei Expo der Play-Schlüssel ("Submissions: None assigned yet").
-     Entweder die `.aab` in der Play Console in den internen Test laden oder den Schlüssel einrichten (siehe unten).
-3. Im Android-Build-Log prüfen, dass die Firebase-Datei (`GOOGLE_SERVICES_JSON`) verwendet wurde.
-4. **Auf den Handys testen** (Liste unten), besonders Karte, Navigation und Push.
-5. Daten nachtragen (E-Mails, "Kunde seit", feste Tage, Stationen), Passwort ändern.
-6. **Entscheidungen prüfen** (`UMSETZUNG.md`, Abschnitt 7). Kurzfassung wurde Florian am 30.11. gezeigt, noch keine Antwort.
+- iPhone: Build 6 (`c394aafa-c724-4a39-9992-f687666f75bd`) ging an App Store Connect (Submission
+  `38e0f4e6-7c4f-4578-b63f-11eeba50df69`). Apples Verarbeitung und die Anzeige in TestFlight sind nicht geprüft.
+- Android: Versionscode 3 (`4f1c3f34-cfe8-405e-97de-b4ffaa2acd30`), Firebase-Datei laut Build-Log verwendet.
+  Datei: https://expo.dev/artifacts/eas/qvhDJVklR2NttKsGGUkvvVMHbPCaIqrptqwnDTPkzXQ.aab
+
+1. **Android hochladen.** Der automatische Upload scheiterte, weil bei Expo der Play-Schlüssel fehlt. Florian hat den
+   Upload am 30.11. erlaubt. Entweder den Schlüssel einrichten (siehe unten), dann
+   `npx.cmd eas-cli submit --platform android --profile preview --id 4f1c3f34-cfe8-405e-97de-b4ffaa2acd30`,
+   oder die `.aab` von Hand in der Play Console in den internen Test laden.
+2. TestFlight ansehen: Build 6 da und für die Gruppe "Team (Expo)" freigegeben?
+3. **Auf den Handys testen** (Liste unten), besonders Karte, Navigation und Push.
+4. Daten nachtragen (E-Mails, "Kunde seit", feste Tage, Stationen), Passwort ändern.
+5. **Entscheidungen prüfen** (`UMSETZUNG.md`, Abschnitt 7). Kurzfassung wurde Florian am 30.11. gezeigt, noch keine Antwort.
 
 ### Florian: kurz nachsehen (am 30.11. angeleitet, von Claude nicht prüfbar)
 
@@ -78,12 +79,12 @@ beide fertigen Builds direkt hochzuladen (TestFlight und interner Play-Test).
   Sie **passen seit Migration 0007 nicht mehr zur Datenbank** und können keine Updates empfangen.
 - 0.3.0: nur iPhone ohne Google. Build `88835c60` gescheitert (doppelte Signaturdateien), nach Korrektur `d5875b3`
   war Build `ff16f363` erfolgreich. Das Profil `ohne-google` ist seit den echten Schlüsseln nicht mehr nutzbar.
-- 0.4.0: erster Build mit echten Google-Schlüsseln (siehe oben).
+- 0.4.0: erster Build mit echten Google-Schlüsseln, am 30.11. für iPhone und Android erfolgreich (siehe oben).
 - `expo-doctor` meldet seit dem 26.11. neuere Patch-Versionen einiger Expo-Pakete. Bewusst nicht aktualisiert.
 
 ## Aufgaben für Claude
 
-1. Builds 0.4.0 prüfen und hochladen (siehe oben).
+1. Android 0.4.0 hochladen (siehe oben).
 2. Auf Geräten testen, Änderungswünsche umsetzen.
 3. Falls gewünscht: Videos auch auf Android verkleinern (zusätzlicher nativer Baustein).
 4. Später: Dateien für App-Links auf der Website, Live-Aktivität.
