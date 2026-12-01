@@ -6,9 +6,10 @@ Supabase-Projekt, eigene App-Kennung (`de.dogworker.huta`).
 ## Was die App kann
 
 **Dienstleister** (Tabs Home, Kunden, Album, Einstellungen)
-- Home: Tagesliste (Morgenfahrt und Nachmittagsfahrt), darunter die Wochentabelle. Sie füllt sich aus den festen
-  Tagen, eingetragen werden nur Ausnahmen: verschieben, stornieren, absagen, Station und Übergabe für einen Tag.
-  Änderungen sind Entwürfe, bis "Veröffentlichen" gedrückt wird.
+- Home: eine Tagesliste, darunter die Wochentabelle (je Tag eine Liste mit "+"). Jede Woche ist änderbar. Sie füllt
+  sich aus den festen Tagen, eingetragen werden nur Ausnahmen: verschieben, stornieren, absagen, Station und
+  Übergabe für einen Tag. "Speichern" sichert für alle Dienstleister, erst "Veröffentlichen" zeigt die angezeigte
+  Woche den Kunden. Hat jemand anderes denselben Eintrag inzwischen anders gespeichert, warnt die App.
 - Kunden: Stammdaten, "Kunde seit", Zugang mit Einmalpasswort, Vertragsdateien, Hunde mit festen Regeln,
   Schlüssel und Wohnungs-Puffer.
 - Album: Fotos und Videos hochladen und löschen.
@@ -62,7 +63,8 @@ echte Google-Schlüssel bei Expo liegen. Ab Version 0.4.0 wird mit `preview` geb
 - `supabase/functions`: `plan-route` (Routen), `customer-account` (Kundenzugänge, nur Dienstleister),
   `album-cleanup` (löscht abgelaufene Album-Dateien, läuft nachts, prüft ein Geheimnis aus der Datenbank).
 - Wochenplan: `week_entries` enthält nur Ausnahmen, je Hund und Tag eine veröffentlichte Zeile und höchstens
-  einen Entwurf. Gelesen wird über die Funktionen `plan_rows` (Dienstleister) und `customer_week` (Kunden).
+  einen gespeicherten, noch nicht veröffentlichten Stand. Gelesen wird über `plan_rows` (Dienstleister) und
+  `customer_week` (Kunden), geschrieben über `save_plan`, `publish_days` und `discard_days`.
 
 Dienstleister-Konten werden **serverseitig** freigeschaltet:
 

@@ -4,20 +4,24 @@ Zuletzt aktualisiert: 01.12.2026
 
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
-Neuestes Update am 01.12.: **neues Home** (kompakt, "Speichern" und "Veröffentlichen") als OTA für 0.4.0
-veröffentlicht (Gruppe `2bf3f4f0-8e67-48fc-877d-5725d8e1aec4`, iPhone und Android). Migration 0009 ist angewendet.
-Auf dem Handy noch nicht geprüft.
+Stand am 01.12. abends (Sitzung beendet): Zwei Updates ohne Build (OTA) für 0.4.0 sind veröffentlicht (iPhone und
+Android), zuletzt das **neue Home** (Gruppe `2bf3f4f0-8e67-48fc-877d-5725d8e1aec4`, davor
+`8dc8866f-d6b4-494a-aacf-7b771df6bccc`). Migrationen 0008 und 0009 sind angewendet. Alles committet und gepusht.
+**Auf den Handys noch nicht geprüft.**
 
-- Mitarbeiterin braucht ein eigenes Dienstleister-Konto (bisher gibt es nur eins).
-- Gleichzeitiges Bearbeiten mit zwei Handys testen (auch die Warnung "Inzwischen anders gespeichert").
-- Beide Dienstleister-Handys vor dem Bearbeiten auf den neuen Stand bringen (App zweimal öffnen). Die alte
-  Ansicht veröffentlicht noch alle Wochen auf einmal.
+1. **Konto für die Mitarbeiterin** `sindy@dogworker-dresden.de` (am 01.12. gewünscht, noch nicht angelegt).
+   Florian: Supabase, Projekt **Huta**, "Authentication", "Users", "Add user", "Create new user", Passwort selbst
+   eintragen, Haken bei "Auto Confirm User". Danach Claude Bescheid sagen (Rolle "provider" per SQL).
+   Passwort stand im Chat und ist leicht zu erraten: besser ein anderes wählen oder nach dem ersten Login ändern.
+2. **Beide Dienstleister-Handys aktualisieren** (App zweimal öffnen), bevor bearbeitet wird. Die alte Ansicht
+   veröffentlicht noch alle Wochen auf einmal.
+3. **Neues Home prüfen:** ändern (gestrichelt), "Speichern" (gelb), "Veröffentlichen" (Kunden sehen es). Zu zweit
+   testen, auch die Warnung "Inzwischen anders gespeichert".
+4. Außerdem prüfen: Hundeprofile, Route mit Wohnadressen, Wohnungs-Button, "Nächster Stopp".
 
-Davor am 01.12.: **Update ohne Build (OTA) für 0.4.0 veröffentlicht** (Gruppe `8dc8866f-d6b4-494a-aacf-7b771df6bccc`,
-iPhone und Android). Auf dem Handy noch nicht geprüft.
+Registrierung: abgeschaltet (am 01.12. erneut nachgeprüft, `disable_signup` ist an), die App hat nur "Anmelden".
+Kundenkonten legen die Dienstleister in der App unter "Kunden" an.
 
-- App zweimal öffnen, dann prüfen: eine Tagesliste, Wochenliste ohne Lücken mit "+" je Tag, Hundeprofile,
-  Route mit Wohnadressen, Wohnungs-Button und "Nächster Stopp".
 - Offen zu bestätigen: Puffer Merlin (2 Min.) und Rudi (1 Min.) aus dem alten Bestand übernommen, ebenso
   "Schlüssel vorhanden". Frieda ohne eigenen Puffer (Standard 5 Min.). Straße von Noxi als "Papstdorfer Straße"
   geschrieben. Koordinaten "Ostrauer Straße" = Ecke Junghansstraße.
