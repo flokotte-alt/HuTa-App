@@ -4,7 +4,16 @@ Zuletzt aktualisiert: 01.12.2026
 
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
-Stand am 01.12.: **Update ohne Build (OTA) für 0.4.0 veröffentlicht** (Gruppe `8dc8866f-d6b4-494a-aacf-7b771df6bccc`,
+Neuestes Update am 01.12.: **neues Home** (kompakt, "Speichern" und "Veröffentlichen") als OTA für 0.4.0
+veröffentlicht (Gruppe `2bf3f4f0-8e67-48fc-877d-5725d8e1aec4`, iPhone und Android). Migration 0009 ist angewendet.
+Auf dem Handy noch nicht geprüft.
+
+- Mitarbeiterin braucht ein eigenes Dienstleister-Konto (bisher gibt es nur eins).
+- Gleichzeitiges Bearbeiten mit zwei Handys testen (auch die Warnung "Inzwischen anders gespeichert").
+- Beide Dienstleister-Handys vor dem Bearbeiten auf den neuen Stand bringen (App zweimal öffnen). Die alte
+  Ansicht veröffentlicht noch alle Wochen auf einmal.
+
+Davor am 01.12.: **Update ohne Build (OTA) für 0.4.0 veröffentlicht** (Gruppe `8dc8866f-d6b4-494a-aacf-7b771df6bccc`,
 iPhone und Android). Auf dem Handy noch nicht geprüft.
 
 - App zweimal öffnen, dann prüfen: eine Tagesliste, Wochenliste ohne Lücken mit "+" je Tag, Hundeprofile,
@@ -90,6 +99,11 @@ Für Android nutzt Expo das Dienstkonto `firebase-adminsdk-fbsvc@huta-push.iam.g
 
 ## Was am 01.12. gemacht wurde
 
+- Home neu: Tagesliste in zwei Spalten, Woche kompakt, beides auf einem Bildschirm; "4 Wochen weiter" entfernt.
+- Änderungen werden am Handy gesammelt, "Speichern" sichert sie für alle Dienstleister, "Veröffentlichen" gilt für
+  die angezeigte Woche. Warnung, wenn jemand anderes denselben Hund am selben Tag inzwischen anders gespeichert hat.
+- Migration `0009_speichern_und_veroeffentlichen.sql` (angewendet), Logik und Rechte in zurückgerollter Probe geprüft.
+  Live-Aktualisierung zwischen zwei echten Handys nicht getestet (Ersatz: neu laden alle 15 Sekunden).
 - Home der Dienstleister: eine Tagesliste. Wochenliste: je Tag eine Liste ohne Lücken, darunter "+".
 - Migration `0008_wohnadressen_und_tagesregeln.sql` (angewendet): Wohnadresse als Fahrziel, Regeln je Wochentag,
   Wohnungs-Button getrennt für morgens und nachmittags. Logik und Rechte in einer zurückgerollten Probe geprüft.

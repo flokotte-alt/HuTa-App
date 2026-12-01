@@ -1,14 +1,32 @@
-// Home der Dienstleister: oben die Tagesliste, darunter die Wochentabelle
+// Home der Dienstleister: oben kompakt die Tagesliste, darunter die Woche. Aenderungen werden gesammelt,
+// mit "Speichern" fuer alle Dienstleister gesichert und mit "Veroeffentlichen" an die Kunden gegeben.
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Btn, Badge, Card, Chip, Grow, H1, H2, IconBtn, Row, Screen, Sheet, Spinner, T } from '@/components/ui';
+import { Btn, Badge, Chip, Grow, IconBtn, Row, Sheet, Spinner, T } from '@/components/ui';
 import { DayEntrySheet, type Station } from '@/components/DayEntrySheet';
 import { WeekTable, type Cell } from '@/components/WeekTable';
-import { addDays, dayLabel, fullDateLabel, iso, longDay, mondayOf, parseIso, rangeLabel, shortDate } from '@/lib/dates';
+import { useAuth } from '@/lib/auth';
+import { addDays, dayLabel, iso, longDay, mondayOf, parseIso, rangeLabel, shortDate, weekNo } from '@/lib/dates';
 import { confirmDialog, notify } from '@/lib/dialog';
 import { useLive } from '@/lib/live';
-import { discardDay, isPresent, rulesForDay, setDay, type DayRule, type PlanRow, type Rule } from '@/lib/plan';
+import {
+  dropDone,
+  isPresent,
+  keyOf,
+  rulesForDay,
+  savedValues,
+  toSave,
+  usePending,
+  viewRows,
+  withChange,
+  type DayRule,
+  type PlanRow,
+  type Rule,
+  type Values,
+} from '@/lib/plan';
 import { supabase } from '@/lib/supabase';
 import { PERIOD_LABEL, useTheme } from '@/lib/theme';
 
@@ -18,15 +36,37 @@ type DayData = { day: string; morning: Cand[]; afternoon: Cand[]; trips: { direc
 type Dog = { id: string; name: string; customer_id: string; address: string | null; home_station_id: string | null };
 type Vac = { customer_id: string; date_from: string; date_to: string };
 type Closure = { date_from: string; date_to: string; note: string | null };
-type WeekData = { monday: string; rows: PlanRow[]; dogs: Dog[]; rules: Rule[]; dayRules: DayRule[]; stations: Station[]; vacations: Vac[]; closures: Closure[]; drafts: number };
+type WeekData = {
+  monday: string;
+  rows: PlanRow[];
+  dogs: Dog[];
+  rules: Rule[];
+  dayRules: DayRule[];
+  stations: Station[];
+  vacations: Vac[];
+  closures: Closure[];
+  // Tage aller gespeicherten, noch nicht veroeffentlichten Eintraege (alle Wochen)
+  draftDays: string[];
+};
 
-// Wohin an diesem Tag, in Kurzform fuer die Tagesliste
+// Wohin an diesem Tag, in Kurzform fuer die Tagesliste: ohne Hausnummer, "Straße" abgekuerzt
 const place = (c: Cand) =>
-  c.handover === 'self' ? 'Selbstabholung' : c.handover === 'apartment' ? 'Wohnung' : (c.station_label ?? 'ohne Station');
+  c.handover === 'self'
+    ? 'selbst'
+    : c.handover === 'apartment'
+      ? 'Wohnung'
+      : (c.station_label ?? 'ohne Station')
+          .replace(/ \d+\s?[a-z]?$/i, '')
+          .replace(/straße/g, 'str.')
+          .replace(/Straße/g, 'Str.');
+
+const weekDays = (monday: string) => Array.from({ length: 5 }, (_, i) => iso(addDays(parseIso(monday), i)));
+const mondayIso = (day: string) => iso(mondayOf(parseIso(day)));
 
 export default function ProviderHome() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { session } = useAuth();
   const params = useLocalSearchParams<{ week?: string }>();
   const [monday, setMonday] = useState<string | null>(null);
   const [today, setToday] = useState<DayData | null>(null);
@@ -34,11 +74,13 @@ export default function ProviderHome() {
   const [cell, setCell] = useState<Cell | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const { pending, pendingRef, update } = usePending(session?.user.id);
 
   // Aus der Urlaubsuebersicht direkt zu einer Woche springen
   useEffect(() => {
-    if (params.week) setMonday(iso(mondayOf(parseIso(params.week))));
+    if (params.week) setMonday(mondayIso(params.week));
   }, [params.week]);
 
   const loadDay = useCallback(async () => {
@@ -55,7 +97,7 @@ export default function ProviderHome() {
     if (m.error || a.error || t.error) return;
     const earlier = day === now ? [] : (e.data ?? []).map((x) => x.direction as Direction);
     setToday({ day: day as string, morning: m.data as Cand[], afternoon: a.data as Cand[], trips: t.data as DayData['trips'], earlier });
-    setMonday((current) => current ?? iso(mondayOf(parseIso(day as string))));
+    setMonday((current) => current ?? mondayIso(day as string));
   }, []);
 
   const loadWeek = useCallback(async () => {
@@ -71,27 +113,30 @@ export default function ProviderHome() {
       supabase.from('stations').select('id, label').eq('archived', false).eq('is_home', false).order('label'),
       supabase.from('vacations').select('customer_id, date_from, date_to').lte('date_from', friday).gte('date_to', monday),
       supabase.from('closures').select('date_from, date_to, note').lte('date_from', horizon).gte('date_to', monday).order('date_from'),
-      supabase.from('week_entries').select('id', { count: 'exact', head: true }).eq('published', false),
+      supabase.from('week_entries').select('day').eq('published', false),
     ]);
-    if (p.error || d.error) return;
+    if (p.error || d.error || n.error) return;
+    const rows = p.data as PlanRow[];
+    update((current) => dropDone(current, rows, weekDays(monday)));
     setWeek({
       monday,
-      rows: p.data as PlanRow[],
+      rows,
       dogs: d.data as Dog[],
       rules: (r.data as Rule[]) ?? [],
       dayRules: (dr.data as DayRule[]) ?? [],
       stations: (s.data as Station[]) ?? [],
       vacations: (v.data as Vac[]) ?? [],
       closures: (c.data as Closure[]) ?? [],
-      drafts: n.count ?? 0,
+      draftDays: ((n.data as { day: string }[]) ?? []).map((x) => x.day),
     });
-  }, [monday]);
+  }, [monday, update]);
 
   const load = useCallback(async () => {
     await Promise.all([loadDay(), loadWeek()]);
   }, [loadDay, loadWeek]);
 
-  const live = useLive(load, ['week_entries', 'dogs', 'vacations', 'closures', 'trips', 'app_settings']);
+  // Speichert die andere Person, kommt das hier sofort an
+  const live = useLive(load, ['week_entries', 'dogs', 'vacations', 'closures', 'trips', 'app_settings'], 15000);
 
   if (!today) return <Spinner />;
 
@@ -108,26 +153,28 @@ export default function ProviderHome() {
     else if (stateOf('morning') === 'done') open('afternoon');
     else setAsking(true);
   };
-  const count = new Set([...today.morning, ...today.afternoon].map((c) => c.dog_id)).size;
   const date = parseIso(today.day);
   const isToday = today.day === iso(new Date());
-  const next: Direction = stateOf('morning') === 'done' ? 'afternoon' : 'morning';
 
-  // Eine Liste fuer den ganzen Tag: jeder Hund einmal, mit Ort frueh und nachmittags
+  // Eine Liste fuer den ganzen Tag: jeder Hund einmal. Pfeil: frueh -> nachmittags
   const dayDogs = Array.from(new Map([...today.morning, ...today.afternoon].map((c) => [c.dog_id, c.dog_name])))
     .map(([id, name]) => {
       const m = today.morning.find((c) => c.dog_id === id);
       const a = today.afternoon.find((c) => c.dog_id === id);
-      const where =
-        m && a && place(m) === place(a) ? place(m) : [m && `früh ${place(m)}`, a && `nachm. ${place(a)}`].filter(Boolean).join(' · ');
+      const where = m && a && place(m) !== place(a) ? `${place(m)} → ${place(a)}` : place((m ?? a)!);
       return { id, name, where };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  // ---------- Wochentabelle ----------
-  const shownMonday = monday ?? iso(mondayOf(date));
-  const days = Array.from({ length: 5 }, (_, i) => iso(addDays(parseIso(shownMonday), i)));
+  // ---------- Woche ----------
+  const shownMonday = monday ?? mondayIso(today.day);
+  const days = weekDays(shownMonday);
+  const sunday = iso(addDays(parseIso(shownMonday), 6));
+  const inShownWeek = (d: string) => d >= shownMonday && d <= sunday;
   const w = week?.monday === shownMonday ? week : null;
+  const rows = w ? viewRows(w.rows, pending) : [];
+  const rowOf = (dogId: string, d: string) => rows.find((r) => r.dog_id === dogId && r.day === d);
+  const serverRow = (dogId: string, d: string) => w?.rows.find((r) => r.dog_id === dogId && r.day === d);
   const closed = (d: string) => !!week?.closures.some((c) => c.date_from <= d && c.date_to >= d);
   const vacationOf = (dogId: string, d: string) => {
     const customer = w?.dogs.find((x) => x.id === dogId)?.customer_id;
@@ -135,161 +182,272 @@ export default function ProviderHome() {
   };
   const closureThisWeek = w?.closures.filter((c) => c.date_from <= days[4] && c.date_to >= days[0]) ?? [];
   const cellDog = cell && w?.dogs.find((d) => d.id === cell.dogId);
-  const rowOf = (dogId: string, d: string) => w?.rows.find((r) => r.dog_id === dogId && r.day === d);
   const addable = adding ? (w?.dogs.filter((d) => !isPresent(rowOf(d.id, adding))) ?? []) : [];
-  const thisMonday = iso(mondayOf(date));
+  const thisMonday = mondayIso(today.day);
+
+  // ---------- Offene Aenderungen ----------
+  const unsaved = Object.values(pending);
+  const unsavedHere = unsaved.filter((c) => inShownWeek(c.day)).length;
+  const draftDays = week?.draftDays ?? [];
+  const draftsHere = draftDays.filter(inShownWeek).length;
+  const otherWeeks = Array.from(new Set(draftDays.filter((d) => !inShownWeek(d)).map(mondayIso))).sort();
+  const barVisible = unsaved.length > 0 || draftDays.length > 0;
+
+  const edit = (dogId: string, d: string, target: Values | null) => update((p) => withChange(p, serverRow(dogId, d), dogId, d, target));
+  const undo = (dogId: string, d: string) =>
+    update((p) => {
+      const next = { ...p };
+      delete next[keyOf(dogId, d)];
+      return next;
+    });
+
+  // "+" unter einem Tag. Wurde der Hund gerade erst gestrichen, wird nur diese Streichung zurueckgenommen.
+  function add(dogId: string, d: string) {
+    const row = rowOf(dogId, d);
+    setAdding(null);
+    if (row?.w_status === 'removed' && row.unsaved) undo(dogId, d);
+    else if (row?.w_status === 'removed' && row.draft) edit(dogId, d, null);
+    else edit(dogId, d, { ...savedValues(undefined), status: 'registered' });
+  }
+
+  // Auf einen anderen Tag: am alten Tag gestrichen, am neuen eingetragen
+  async function move(dogId: string, from: string, to: string) {
+    let target = serverRow(dogId, to);
+    if (!days.includes(to)) {
+      const { data, error } = await supabase.rpc('plan_rows', { p_from: to, p_to: to });
+      if (error) return notify('Fehler', error.message);
+      target = (data as PlanRow[]).find((r) => r.dog_id === dogId);
+    }
+    const values = savedValues(rowOf(dogId, from));
+    update((p) => {
+      const there = viewRows(target ? [target] : [], p).find((r) => r.dog_id === dogId && r.day === to);
+      const next = withChange(p, serverRow(dogId, from), dogId, from, { ...values, status: 'removed' });
+      return there?.w_status === 'registered' ? next : withChange(next, target, dogId, to, { ...values, status: 'registered' });
+    });
+  }
+
+  async function save(force = false) {
+    const sent = Object.entries(pendingRef.current);
+    if (!sent.length) return;
+    setSaving(true);
+    const { data, error } = await supabase.rpc('save_plan', { p_changes: sent.map(([, c]) => toSave(c)), p_force: force });
+    if (error) {
+      setSaving(false);
+      return notify('Speichern nicht möglich', error.message);
+    }
+    const conflicts = (data ?? []) as { dog_id: string; day: string }[];
+    if (!conflicts.length) {
+      update((p) => {
+        const next = { ...p };
+        for (const [key, c] of sent) {
+          if (next[key] === c) delete next[key];
+          // waehrend des Speicherns weiter geaendert: baut jetzt auf dem Gespeicherten auf
+          else if (next[key]) next[key] = { ...next[key], base: c.target ?? c.published };
+        }
+        return next;
+      });
+    }
+    await load();
+    setSaving(false);
+    if (conflicts.length) {
+      const list = conflicts
+        .map((x) => `${week?.dogs.find((d) => d.id === x.dog_id)?.name ?? 'Hund'} (${dayLabel(parseIso(x.day))})`)
+        .join(', ');
+      confirmDialog(
+        'Inzwischen anders gespeichert',
+        `Jemand anderes hat das geändert: ${list}.\n\nNoch ist nichts gespeichert. Mit deinem Stand überschreiben? Sonst den Hund antippen und deine Änderung zurücknehmen.`,
+        'Überschreiben',
+        () => save(true),
+        true,
+      );
+    }
+  }
 
   async function publish() {
     setPublishing(true);
-    const { error } = await supabase.rpc('publish_plan');
+    const { error } = await supabase.rpc('publish_days', { p_from: shownMonday, p_to: sunday });
     if (error) notify('Fehler', error.message);
     await load();
     setPublishing(false);
   }
 
-  async function discard() {
-    const { error } = await supabase.rpc('discard_drafts');
-    if (error) notify('Fehler', error.message);
-    await load();
+  function discard() {
+    if (unsaved.length) {
+      confirmDialog('Ungespeicherte Änderungen verwerfen?', 'Gespeichertes bleibt erhalten.', 'Verwerfen', () => update(() => ({})), true);
+    } else {
+      confirmDialog(
+        'Gespeicherte Änderungen dieser Woche verwerfen?',
+        'Die Woche geht zurück auf den veröffentlichten Stand, auch für alle anderen Dienstleister.',
+        'Verwerfen',
+        async () => {
+          const { error } = await supabase.rpc('discard_days', { p_from: shownMonday, p_to: sunday });
+          if (error) notify('Fehler', error.message);
+          await load();
+        },
+        true,
+      );
+    }
   }
 
-  // "+" unter einem Tag. Wurde der Hund gerade erst gestrichen, wird nur diese Streichung zurueckgenommen.
-  async function add(dogId: string, d: string) {
-    const row = rowOf(dogId, d);
-    setAdding(null);
-    const { error } = await (row?.draft && row.w_status === 'removed' ? discardDay(dogId, d) : setDay(dogId, d, 'registered'));
-    if (error) notify('Fehler', error.message);
-    await load();
-  }
-
-  const drafts = week?.drafts ?? 0;
+  const link = (title: string, onPress: () => void) => (
+    <Pressable key={title} accessibilityRole="button" onPress={onPress} hitSlop={8}>
+      <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '700' }}>{title}</Text>
+    </Pressable>
+  );
+  const count = dayDogs.length;
 
   return (
-    <Screen safeTop onRefresh={live.onRefresh} refreshing={live.refreshing}>
-      <View>
-        <H1>
-          {longDay(date)}, {count} {count === 1 ? 'Hund' : 'Hunde'}
-        </H1>
-        <T muted>
-          {fullDateLabel(date)}
-          {isToday ? '' : ' (nächster Betriebstag)'}
-        </T>
-      </View>
-      <Card onPress={startPlanning} style={!running && !stateOf(next) ? { borderColor: colors.primary, borderWidth: 2 } : undefined}>
-        <Row wrap>
-          <Grow>
-            <T bold>Tagesliste</T>
-          </Grow>
-          {(['morning', 'afternoon'] as const).map((d) =>
-            stateOf(d) === 'running' ? (
-              <Badge key={d} text={`${PERIOD_LABEL[d]} läuft`} background={colors.primary} color={colors.onPrimary} />
-            ) : stateOf(d) === 'done' ? (
-              <Badge key={d} text={`${PERIOD_LABEL[d]} beendet`} />
-            ) : null,
-          )}
-        </Row>
-        {dayDogs.length === 0 && <T muted>Keine Hunde eingetragen.</T>}
-        {dayDogs.map((dog) => (
-          <View key={dog.id} style={{ flexDirection: 'row', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-            <T>{dog.name}</T>
-            <T small muted>
-              {dog.where}
-            </T>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 12, paddingTop: 6, gap: 8, width: '100%', maxWidth: 720, alignSelf: 'center' }}
+        refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.onRefresh} tintColor={colors.primary} />}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Text accessibilityRole="header" style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>
+              {longDay(date)}, {shortDate(date)}
+            </Text>
+            <Text style={{ fontSize: 13, color: colors.muted }}>
+              {count} {count === 1 ? 'Hund' : 'Hunde'}
+              {isToday ? '' : ' · nächster Betriebstag'}
+            </Text>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={running ? 'Laufende Fahrt öffnen' : 'Route planen'}
+            onPress={startPlanning}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              minHeight: 44,
+              paddingHorizontal: 18,
+              borderRadius: 22,
+              backgroundColor: colors.primary,
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Ionicons name="navigate" size={18} color={colors.onPrimary} />
+            <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: '700' }}>{running ? 'Fahrt läuft' : 'Route'}</Text>
+          </Pressable>
+        </View>
+
+        <View style={{ backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, paddingVertical: 8, paddingHorizontal: 10, gap: 6 }}>
+          {(stateOf('morning') || stateOf('afternoon')) && (
+            <Row wrap>
+              {(['morning', 'afternoon'] as const).map((d) =>
+                stateOf(d) === 'running' ? (
+                  <Badge key={d} text={`${PERIOD_LABEL[d]} läuft`} background={colors.primary} color={colors.onPrimary} />
+                ) : stateOf(d) === 'done' ? (
+                  <Badge key={d} text={`${PERIOD_LABEL[d]} beendet`} />
+                ) : null,
+              )}
+              {stateOf('morning') === 'done' && link('Morgenfahrt ansehen', () => open('morning'))}
+            </Row>
+          )}
+          {dayDogs.length === 0 && <T muted>Keine Hunde eingetragen.</T>}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 3 }}>
+            {dayDogs.map((dog) => (
+              <View key={dog.id} style={{ width: '50%', paddingRight: 6 }}>
+                <Text numberOfLines={1} style={{ fontSize: 13.5, color: colors.text }}>
+                  <Text style={{ fontWeight: '700' }}>{dog.name}</Text>
+                  <Text style={{ fontSize: 11.5, color: colors.muted }}> {dog.where}</Text>
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        {today.earlier.map((d) => link(`Heutige ${PERIOD_LABEL[d]} ansehen`, () => router.push(`/trip?direction=${d}&day=${iso(new Date())}`)))}
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: -4 }}>
+          <IconBtn icon="chevron-back" label="Woche zurück" onPress={() => setMonday(iso(addDays(parseIso(shownMonday), -7)))} />
+          <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 }}>
+            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>
+              KW {weekNo(parseIso(shownMonday))} · {shortDate(parseIso(days[0]))} – {shortDate(parseIso(days[4]))}
+              {parseIso(days[0]).getFullYear() !== new Date().getFullYear() ? ` ${parseIso(days[0]).getFullYear()}` : ''}
+            </Text>
+            {shownMonday !== thisMonday && link('Heute', () => setMonday(thisMonday))}
+          </View>
+          <IconBtn icon="chevron-forward" label="Woche vor" onPress={() => setMonday(iso(addDays(parseIso(shownMonday), 7)))} />
+        </View>
+
+        {closureThisWeek.map((c) => (
+          <T key={c.date_from} small bold>
+            Geschlossen: {rangeLabel(c.date_from, c.date_to)}
+            {c.note ? `, ${c.note}` : ''}
+          </T>
         ))}
-      </Card>
-      {stateOf('morning') === 'done' && <Btn kind="ghost" title="Beendete Morgenfahrt ansehen" onPress={() => open('morning')} />}
-      {today.earlier.map((d) => (
-        <Btn
-          key={d}
-          kind="ghost"
-          title={`Heutige ${PERIOD_LABEL[d]} ansehen`}
-          onPress={() => router.push(`/trip?direction=${d}&day=${iso(new Date())}`)}
-        />
-      ))}
-      <Btn
-        title={running ? 'Laufende Fahrt öffnen' : stateOf('morning') === 'done' ? 'Nachmittagsfahrt planen' : 'Route planen'}
-        icon="navigate"
-        onPress={startPlanning}
-      />
 
-      <H2>Wochentabelle</H2>
-      <Row>
-        <IconBtn icon="chevron-back" label="Woche zurück" onPress={() => setMonday(iso(addDays(parseIso(shownMonday), -7)))} />
-        <Grow>
-          <T bold center>
-            {shortDate(parseIso(days[0]))} bis {shortDate(parseIso(days[4]))}
-            {parseIso(days[0]).getFullYear() !== new Date().getFullYear() ? ` ${parseIso(days[0]).getFullYear()}` : ''}
-          </T>
-        </Grow>
-        <IconBtn icon="chevron-forward" label="Woche vor" onPress={() => setMonday(iso(addDays(parseIso(shownMonday), 7)))} />
-      </Row>
-      <Row wrap>
-        <Chip title="Diese Woche" active={shownMonday === thisMonday} onPress={() => setMonday(thisMonday)} />
-        <Chip title="4 Wochen weiter" onPress={() => setMonday(iso(addDays(parseIso(shownMonday), 28)))} />
-      </Row>
+        {w ? (
+          <>
+            <WeekTable
+              days={days}
+              today={today.day}
+              dogs={w.dogs}
+              rows={rows}
+              closed={closed}
+              onVacation={(dogId, d) => !!vacationOf(dogId, d)}
+              onPress={setCell}
+              onAdd={setAdding}
+            />
+            <Text style={{ fontSize: 11.5, color: colors.muted, textAlign: 'center' }}>
+              Gestrichelt: nicht gespeichert · Gelb: nicht veröffentlicht · Grau: abgesagt · U: Urlaub · *: abweichend
+            </Text>
+          </>
+        ) : (
+          <T muted>Woche wird geladen.</T>
+        )}
+      </ScrollView>
 
-      {drafts > 0 && (
-        <View style={{ backgroundColor: colors.draftBg, borderRadius: 10, padding: 12, gap: 8 }}>
-          <T bold color={colors.draftText}>
-            {drafts} {drafts === 1 ? 'Änderung ist' : 'Änderungen sind'} noch nicht veröffentlicht
-          </T>
+      {barVisible && (
+        <View style={{ backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 12, paddingVertical: 6, gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            {unsaved.length > 0 && <Badge text={`${unsaved.length} nicht gespeichert`} />}
+            {draftsHere > 0 && <Badge text={`${draftsHere} noch nicht veröffentlicht`} background={colors.draftBg} color={colors.draftText} />}
+            {otherWeeks.map((m) => link(`KW ${weekNo(parseIso(m))} noch offen`, () => setMonday(m)))}
+            <View style={{ flex: 1 }} />
+            {(unsaved.length > 0 || draftsHere > 0) && link('Verwerfen', discard)}
+          </View>
           <Row>
             <Grow>
-              <Btn title="Veröffentlichen" onPress={publish} busy={publishing} />
+              <Btn
+                small
+                kind={unsaved.length ? 'primary' : 'secondary'}
+                title="Speichern"
+                icon="save-outline"
+                busy={saving}
+                disabled={!unsaved.length}
+                onPress={() => save()}
+              />
             </Grow>
             <Grow>
               <Btn
-                kind="secondary"
-                title="Verwerfen"
-                onPress={() =>
-                  confirmDialog('Alle Änderungen verwerfen?', 'Alle noch nicht veröffentlichten Änderungen in allen Wochen werden zurückgenommen.', 'Verwerfen', discard, true)
-                }
+                small
+                kind={draftsHere && !unsavedHere ? 'primary' : 'secondary'}
+                title="Veröffentlichen"
+                icon="send-outline"
+                busy={publishing}
+                disabled={!draftsHere || unsavedHere > 0 || saving}
+                onPress={publish}
               />
             </Grow>
           </Row>
         </View>
       )}
 
-      {closureThisWeek.map((c) => (
-        <T key={c.date_from} bold>
-          Geschlossen: {rangeLabel(c.date_from, c.date_to)}
-          {c.note ? `, ${c.note}` : ''}
-        </T>
-      ))}
-
-      {w ? (
-        <>
-          <WeekTable
-            days={days}
-            today={today.day}
-            dogs={w.dogs}
-            rows={w.rows}
-            closed={closed}
-            onVacation={(dogId, d) => !!vacationOf(dogId, d)}
-            onPress={setCell}
-            onAdd={setAdding}
-          />
-          <T small muted>
-            Gelb: noch nicht veröffentlicht. Grau: abgesagt, wird berechnet. U: Urlaub eingetragen. *: an diesem Tag andere Station oder
-            Übergabe.
-          </T>
-        </>
-      ) : (
-        <T muted>Woche wird geladen.</T>
-      )}
-
       {cell && cellDog && w && (
         <DayEntrySheet
           dog={cellDog}
           day={cell.day}
-          row={w.rows.find((r) => r.dog_id === cell.dogId && r.day === cell.day)}
+          row={rowOf(cell.dogId, cell.day)}
           rules={rulesForDay(parseIso(cell.day), w.rules, w.dayRules)}
           stations={w.stations}
           vacation={vacationOf(cell.dogId, cell.day)}
           closed={closed}
           onDay={(day) => setCell({ ...cell, day })}
-          onChanged={load}
+          onEdit={(target) => edit(cell.dogId, cell.day, target)}
+          onUndo={() => undo(cell.dogId, cell.day)}
+          onMove={(to) => move(cell.dogId, cell.day, to)}
           onClose={() => setCell(null)}
         />
       )}
@@ -299,13 +457,17 @@ export default function ProviderHome() {
         {adding && addable.length === 0 && <T muted>Alle Hunde sind an diesem Tag schon eingetragen.</T>}
         <Row wrap>
           {adding &&
-            addable.map((d) => (
-              <Chip
-                key={d.id}
-                title={`${d.name}${vacationOf(d.id, adding) ? ' (Urlaub)' : ''}${rowOf(d.id, adding)?.draft ? ' (gerade gestrichen)' : ''}`}
-                onPress={() => add(d.id, adding)}
-              />
-            ))}
+            addable.map((d) => {
+              const row = rowOf(d.id, adding);
+              const justRemoved = row?.w_status === 'removed' && (row.unsaved || row.draft);
+              return (
+                <Chip
+                  key={d.id}
+                  title={`${d.name}${vacationOf(d.id, adding) ? ' (Urlaub)' : ''}${justRemoved ? ' (gerade gestrichen)' : ''}`}
+                  onPress={() => add(d.id, adding)}
+                />
+              );
+            })}
         </Row>
       </Sheet>
 
@@ -313,6 +475,6 @@ export default function ProviderHome() {
         <Btn big title="Morgenfahrt" onPress={() => open('morning')} />
         <Btn big kind="secondary" title="Nachmittagsfahrt" onPress={() => open('afternoon')} />
       </Sheet>
-    </Screen>
+    </SafeAreaView>
   );
 }

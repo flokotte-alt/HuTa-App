@@ -125,6 +125,7 @@ export function Btn({
   busy,
   icon,
   big,
+  small,
 }: {
   title: string;
   onPress: () => void;
@@ -133,6 +134,7 @@ export function Btn({
   busy?: boolean;
   icon?: IconName;
   big?: boolean;
+  small?: boolean;
 }) {
   const { colors } = useTheme();
   const bg = kind === 'primary' ? colors.primary : kind === 'danger' ? colors.danger : kind === 'secondary' ? colors.primarySoft : 'transparent';
@@ -144,14 +146,14 @@ export function Btn({
       onPress={onPress}
       disabled={disabled || busy}
       style={({ pressed }) => ({
-        minHeight: big ? 84 : 50,
+        minHeight: big ? 84 : small ? 40 : 50,
         borderRadius: big ? 18 : 10,
         flexDirection: 'row',
         gap: 8,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 16,
-        paddingVertical: 8,
+        paddingVertical: small ? 4 : 8,
         backgroundColor: bg,
         borderWidth: kind === 'ghost' ? 1 : 0,
         borderColor: colors.line,

@@ -23,6 +23,13 @@ export const mondayOf = (d: Date) => {
   return x;
 };
 
+// Kalenderwoche nach ISO 8601 (der Donnerstag entscheidet ueber das Jahr)
+export const weekNo = (d: Date) => {
+  const x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  x.setUTCDate(x.getUTCDate() + 4 - (x.getUTCDay() || 7));
+  return Math.ceil(((x.getTime() - Date.UTC(x.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+};
+
 // Am Wochenende gilt schon die kommende Woche als aktuelle
 export const currentWeekMonday = (now = new Date()) => mondayOf(addDays(now, 2));
 
