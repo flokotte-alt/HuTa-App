@@ -1,8 +1,20 @@
 # Huta: Stand und Aufgaben
 
-Zuletzt aktualisiert: 30.11.2026
+Zuletzt aktualisiert: 01.12.2026
 
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
+
+Stand am 01.12.: **Update ohne Build (OTA) für 0.4.0 veröffentlicht** (Gruppe `8dc8866f-d6b4-494a-aacf-7b771df6bccc`,
+iPhone und Android). Auf dem Handy noch nicht geprüft.
+
+- App zweimal öffnen, dann prüfen: eine Tagesliste, Wochenliste ohne Lücken mit "+" je Tag, Hundeprofile,
+  Route mit Wohnadressen, Wohnungs-Button und "Nächster Stopp".
+- Offen zu bestätigen: Puffer Merlin (2 Min.) und Rudi (1 Min.) aus dem alten Bestand übernommen, ebenso
+  "Schlüssel vorhanden". Frieda ohne eigenen Puffer (Standard 5 Min.). Straße von Noxi als "Papstdorfer Straße"
+  geschrieben. Koordinaten "Ostrauer Straße" = Ecke Junghansstraße.
+- Sicherung der alten Daten liegt in der Datenbank im Schema `backup_20261201`. Nach der Prüfung löschen.
+
+Darunter die ältere Liste vom 30.11. (Builds):
 
 Stand am 30.11. abends (Sitzung beendet): **Version 0.4.0 ist für iPhone und Android gebaut und hochgeladen.**
 Laut Florian ist sie auf dem Handy angekommen (Gerät nicht genannt). **Noch nicht getestet.**
@@ -15,7 +27,7 @@ Laut Florian ist sie auf dem Handy angekommen (Gerät nicht genannt). **Noch nic
 
 1. **Auf den Handys testen** (Liste unten), besonders Karte, Navigation und Push.
 2. Klären, ob 0.4.0 auf beiden Geräten (iPhone und Android) da ist.
-3. Daten nachtragen (E-Mails, "Kunde seit", feste Tage, Stationen), Passwort ändern.
+3. Daten nachtragen (E-Mails, "Kunde seit"), Passwort ändern.
 4. **Entscheidungen prüfen** (`UMSETZUNG.md`, Abschnitt 7). Kurzfassung wurde Florian am 30.11. gezeigt, noch keine Antwort.
 5. Die Punkte unter "kurz nachsehen" (Absicherung in Google).
 
@@ -68,9 +80,22 @@ Für Android nutzt Expo das Dienstkonto `firebase-adminsdk-fbsvc@huta-push.iam.g
 
 ## Daten im Projekt (echt, nicht löschen oder überschreiben)
 
-- Sechs Abholstationen in Dresden, dazu seit 26.11. "Huta (Halsbrücke)" als Start und Ziel.
-- 17 Hunde an vorläufigen Kunden mit Platzhalter-E-Mail (`...@huta.invalid`). Feste Tage und Stationen fehlen noch.
+- Am 01.12. auf Florians Anweisung neu angelegt: 17 Hunde mit Besitzern (Platzhalter-E-Mail `...@huta.invalid`),
+  Wohnadressen, festen Tagen, Regeln und Puffern. Die alten Hunde, Kunden, ihr Wochenplan und 4 alte Fahrten sind gelöscht.
+- Abholstationen: Annenstraße 2, Jacobistraße 5, Wasastraße 4, Tolkewitzer Straße 70, Hölderlinstraße 9,
+  Käthe-Kollwitz-Ufer 8c, Müller-Berset-Straße 25, Ostrauer Straße. Dazu "Huta (Halsbrücke)" als Start und Ziel.
+  "Heinrich-Schütz-Straße 18" ist archiviert (Wohnung von Merlin).
+- Wohnadressen liegen zusätzlich als versteckte Stationen vor (`stations.is_home`), gepflegt von der Datenbank.
 - Aus dem alten Test übrig: Schließzeit "Weihnachtspause (Beispiel)", Konto `crawlerrobo@gmail.com`.
+
+## Was am 01.12. gemacht wurde
+
+- Home der Dienstleister: eine Tagesliste. Wochenliste: je Tag eine Liste ohne Lücken, darunter "+".
+- Migration `0008_wohnadressen_und_tagesregeln.sql` (angewendet): Wohnadresse als Fahrziel, Regeln je Wochentag,
+  Wohnungs-Button getrennt für morgens und nachmittags. Logik und Rechte in einer zurückgerollten Probe geprüft.
+- Hundeprofil: abweichende Tage, Wohnadresse mit automatischer Koordinatensuche.
+- Oberfläche in der Web-Vorschau gegen einen lokalen Test-Server mit erfundenen Daten geprüft (Tagesliste,
+  Wochenliste streichen und hinzufügen, Hundeprofil speichern). Fahrbildschirm dort nicht geprüft.
 
 ## Builds
 
@@ -91,7 +116,7 @@ Für Android nutzt Expo das Dienstkonto `firebase-adminsdk-fbsvc@huta-push.iam.g
 
 - Die Punkte unter "kurz nachsehen".
 - `EINRICHTUNG.md` G (Konten). E: Sentry (jederzeit).
-- Kundendaten nachtragen: E-Mail, "Kunde seit", feste Tage, Stationen. Passwort ändern.
+- Kundendaten nachtragen: E-Mail, "Kunde seit". Passwort ändern.
 - Beispiel-Schließzeit löschen oder richtigstellen.
 - Adresse "Huta (Halsbrücke)" prüfen. Schreibweise "Jacobistraße" bestätigen.
 - Datenschutz und AGB liefern, Kontakt-E-Mail in `src/lib/legal.ts` ersetzen.

@@ -20,7 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { PERIOD_LABEL, useTheme } from '@/lib/theme';
 import { startTracking, stopTracking, stopTrackingFor } from '@/lib/tracking';
 import { apartmentExtra, type Pt } from '@/lib/trip';
-import { arriveStop, isConfirmed, loadStops, type RunStop, type Trip } from '@/lib/tripOps';
+import { arriveStop, isConfirmed, loadStops, recomputeEtas, type RunStop, type Trip } from '@/lib/tripOps';
 
 type Direction = 'morning' | 'afternoon';
 type Cand = {
@@ -291,7 +291,7 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
           <T bold>Ohne Station, nicht in der Route</T>
           <T>{noStation.join(', ')}</T>
           <T small muted>
-            Station bei den festen Regeln des Hundes (Kunden) oder nur für diesen Tag in der Wochentabelle eintragen.
+            Station oder Wohnadresse beim Hund eintragen (Kunden), oder eine Station nur für diesen Tag in der Wochentabelle wählen.
           </T>
         </Card>
       )}
@@ -432,7 +432,11 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
   useEffect(() => {
     if (known.current !== null) {
       const fresh = requests.filter((r) => !known.current!.includes(r));
-      if (fresh.length) setNotice(`In die Wohnung bringen: ${fresh.join(', ')}`);
+      if (fresh.length) {
+        setNotice(`${trip.direction === 'morning' ? 'In der Wohnung abholen' : 'In die Wohnung bringen'}: ${fresh.join(', ')}`);
+        // Die Wohnung ist ein neues Ziel: Zeiten mit der echten Strecke neu rechnen
+        if (vehicleRef.current) recomputeEtas(trip.id, vehicleRef.current).then(reload).catch(() => {});
+      }
     }
     known.current = requestKey;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -470,7 +474,8 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
   const confirmed = dogs.filter(isConfirmed).length;
   const apartment = dogs.filter((d) => d.handover === 'apartment').length;
   const last = !!current && stops.filter((s) => !s.arrived_at).length === 1;
-  const target = current?.stations ? { id: current.id, ...current.stations } : null;
+  // Mit dem Ort in der Kennung fuehrt die Navigation neu, wenn aus der Station die Wohnung wird
+  const target = current?.stations ? { id: `${current.id}:${current.stations.lat},${current.stations.lng}`, ...current.stations } : null;
   const sketch = stops.map((s, i) => ({
     lat: s.stations?.lat ?? 0,
     lng: s.stations?.lng ?? 0,

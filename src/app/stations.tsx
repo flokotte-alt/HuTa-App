@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Badge, Btn, Card, Divider, Field, Grow, H2, IconBtn, Row, Screen, Sheet, Spinner, SwitchRow, T } from '@/components/ui';
 import { notify } from '@/lib/dialog';
+import { geocode } from '@/lib/geo';
 import { supabase } from '@/lib/supabase';
 
 type Station = { id: string; label: string; address: string; lat: number; lng: number; archived: boolean; is_start: boolean; is_end: boolean };
@@ -16,7 +17,7 @@ export default function Stations() {
   const [busy, setBusy] = useState('');
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('stations').select('*').order('archived').order('label');
+    const { data, error } = await supabase.from('stations').select('*').eq('is_home', false).order('archived').order('label');
     if (!error) setList(data as Station[]);
   }, []);
 
@@ -28,15 +29,13 @@ export default function Stations() {
 
   const set = (values: Partial<Form>) => setForm((f) => (f ? { ...f, ...values } : f));
 
-  async function geocode() {
+  async function search() {
     if (!form) return;
     setBusy('geo');
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=de&q=${encodeURIComponent(form.address)}`;
-      const r = await fetch(url, { headers: { 'User-Agent': 'huta-app/0.3' } });
-      const found = (await r.json()) as { lat: string; lon: string }[];
-      if (!found.length) notify('Nicht gefunden', 'Bitte die Adresse genauer eingeben oder die Koordinaten von Hand eintragen.');
-      else set({ lat: found[0].lat, lng: found[0].lon });
+      const found = await geocode(form.address);
+      if (!found) notify('Nicht gefunden', 'Bitte die Adresse genauer eingeben oder die Koordinaten von Hand eintragen.');
+      else set({ lat: String(found.lat), lng: String(found.lng) });
     } catch {
       notify('Kein Netz', 'Die Suche hat nicht geklappt.');
     }
@@ -110,7 +109,7 @@ export default function Stations() {
           <>
             <Field label="Bezeichnung" value={form.label} onChangeText={(label) => set({ label })} />
             <Field label="Adresse" value={form.address} onChangeText={(address) => set({ address })} placeholder="Straße und Nummer, Dresden" />
-            <Btn kind="secondary" title="Koordinaten suchen" icon="search" onPress={geocode} disabled={!form.address.trim()} busy={busy === 'geo'} />
+            <Btn kind="secondary" title="Koordinaten suchen" icon="search" onPress={search} disabled={!form.address.trim()} busy={busy === 'geo'} />
             <Row>
               <Grow>
                 <Field label="Breite" value={form.lat} onChangeText={(lat) => set({ lat })} keyboardType="numbers-and-punctuation" />

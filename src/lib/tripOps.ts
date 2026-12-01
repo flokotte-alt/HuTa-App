@@ -47,8 +47,9 @@ export async function loadStops(tripId: string): Promise<RunStop[] | null> {
 // Bestaetigt ist ein Hund mit Daumen oder wenn er in die Wohnung gebracht wird (dann ist alles klar)
 export const isConfirmed = (d: RunDog) => d.handover === 'apartment' || !!d.thumb_at;
 
-// Zeiten aller offenen Stationen ab einem Ort neu rechnen (mit Verkehrsdaten, sobald Google eingerichtet ist)
-async function recomputeEtas(tripId: string, from: Pt) {
+// Zeiten aller offenen Stationen ab einem Ort neu rechnen (mit Verkehrsdaten, sobald Google eingerichtet ist).
+// Nach "Naechster Stopp" zaehlt ab jetzt: ein nicht ausgeschoepfter Wohnungs-Puffer faellt weg.
+export async function recomputeEtas(tripId: string, from: Pt) {
   const stops = await loadStops(tripId);
   if (!stops) return;
   const open = stops.filter((s) => !s.arrived_at && s.stations);

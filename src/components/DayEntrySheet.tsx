@@ -4,12 +4,11 @@ import { View } from 'react-native';
 import { Btn, Chip, Divider, Row, Sheet, T } from './ui';
 import { addDays, dayLabel, iso, mondayOf, parseIso, rangeLabel } from '@/lib/dates';
 import { notify } from '@/lib/dialog';
-import { discardDay, setDay, type DayValues, type PlanRow } from '@/lib/plan';
+import { discardDay, isPresent, setDay, type DayValues, type PlanRow, type Rule } from '@/lib/plan';
 import { supabase } from '@/lib/supabase';
 import { HANDOVER_LABEL, PERIOD_LABEL, useTheme } from '@/lib/theme';
 
 export type Station = { id: string; label: string };
-export type Rule = { dog_id: string; period: 'morning' | 'afternoon'; handover: string; station_id: string | null };
 
 export function DayEntrySheet({
   dog,
@@ -23,7 +22,7 @@ export function DayEntrySheet({
   onChanged,
   onClose,
 }: {
-  dog: { id: string; name: string };
+  dog: { id: string; name: string; address: string | null; home_station_id: string | null };
   day: string;
   row: PlanRow | undefined;
   rules: Rule[];
@@ -40,7 +39,7 @@ export function DayEntrySheet({
   useEffect(() => setMoving(false), [dog.id, day]);
 
   const status = row?.w_status ?? null;
-  const present = status === 'registered' || status === 'cancelled_billed';
+  const present = isPresent(row);
 
   async function run(action: PromiseLike<{ error: { message: string } | null }>, close = false) {
     setBusy(true);
@@ -147,7 +146,12 @@ export function DayEntrySheet({
                     <Chip key={h} title={HANDOVER_LABEL[h]} active={row?.[handoverKey] === h} onPress={() => set({ [handoverKey]: h })} />
                   ))}
                 </Row>
-                {handover !== 'self' && (
+                {handover === 'apartment' && dog.home_station_id && (
+                  <T small muted>
+                    Angefahren wird die Wohnung: {dog.address}
+                  </T>
+                )}
+                {handover !== 'self' && !(handover === 'apartment' && dog.home_station_id) && (
                   <>
                     <T small muted>
                       Station
