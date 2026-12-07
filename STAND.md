@@ -1,8 +1,39 @@
 # Huta: Stand und Aufgaben
 
-Zuletzt aktualisiert: 01.12.2026
+Zuletzt aktualisiert: 07.12.2026
 
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
+
+Sitzungsende 07.12.: Alles committet und gepusht, alle App-Änderungen als OTA für 0.4.0 verschickt.
+
+1. **Handys prüfen** (App zweimal öffnen): Testfahrt-Schalter, Karte in der Routenplanung, Seiten "Datenschutz" und "AGB".
+2. **Website:** die zwei verschiedenen IBANs (Impressum gegen AGB) prüfen, Text aus `RECHTSTEXTE.md` auf eine neue
+   Seite stellen und Claude die Adresse schicken. Die dortige Datenschutzerklärung nennt noch "Privacy Shield" (veraltet).
+3. **Rechtstexte prüfen lassen**, Auftragsverarbeitungsvertrag bei Supabase abschließen.
+4. **Nachrichten testen:** Testkunde mit Zugang auf einem Handy, dann eine echte Fahrt, solange sonst kein Kunde einen
+   Zugang hat. Danach "Test Kunde" mit "Testhund" löschen.
+5. **Kundenstart (Vorschlag):** bis 18.12. selbst testen und neue Version bauen, ab 04.01. geschlossener Google-Test
+   (mindestens 12 Android-Tester, 14 Tage), ab 18.01. Freigaben beantragen, Start etwa 01.02.2027.
+6. **PC:** "SYSCLEANER" deinstallieren (vermutlich Ursache der täglichen Fehlermeldung).
+
+Verlauf des Tages:
+
+Nachtrag 07.12.: Tag in der Woche antippen wechselt die Tagesliste, mehrere Routen je Tag, "wer fährt" je Tag (Regel in
+`src/lib/drivers.ts`: Mo, Di Sindy, Mi bis Fr Flo). Dazu: mehrere Hunde auf einmal hinzufügen, Kunden sehen Abholorte (0012). Migrationen 0011 und 0012 angewendet,
+als OTA verschickt (Gruppe `68a58717-204f-4b5a-bdc5-afbb74a10204`). **Auf den Handys noch nicht getestet.**
+
+Nachtrag 07.12. (2): Schalter "Testfahrt" in der Planung (Kunden bekommen keine Nachricht und sehen nichts; Migration
+0013, angewendet) und zoombare Karte über der Planung (plan-route Version 4 liefert den Straßenverlauf).
+Als OTA verschickt (Gruppe `143ac70a-c288-4c5d-bf53-3144b2b52442`), **Karte noch auf keinem Handy gesehen.**
+
+Nachtrag 07.12. (3): Beim Start einer echten Fahrt geht jetzt "Wir sind losgefahren" an die Kunden dieser Fahrt
+(Migration 0014, angewendet, ohne App-Update wirksam). Mit einem echten Kunden-Zugang noch nicht getestet.
+
+Nachtrag 07.12. (4): Datenschutz und AGB (Nutzungsbedingungen) in der App (`src/lib/legal.ts`, Textfassung für die
+Website in `RECHTSTEXTE.md`). Als OTA verschickt (Gruppe `63d18c58-7172-41d6-ab99-1a5147977772`), **nicht anwaltlich geprüft.** Florian hat die
+Regel "Urlaub in der App = Absage" am 07.12. bestätigt. Offen: Text auf die Website stellen (Stores brauchen eine Web-Adresse),
+Auftragsverarbeitungsvertrag bei Supabase abschließen, IBAN auf der Website prüfen. Falls Sentry aktiviert wird,
+Datenschutz ergänzen.
 
 Stand am 07.12.: Neue Wünsche umgesetzt (Kunden-Wochentabelle, kein Live-Standort für Kunden, größere Tagesliste
 und Woche, Datum am Album, Hinweis zum Abholen/Bringen, Farben der Website). Migration 0010 ist angewendet.

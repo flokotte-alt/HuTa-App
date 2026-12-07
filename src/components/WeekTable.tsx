@@ -20,6 +20,8 @@ const GAP = 3;
 export function WeekTable({
   days,
   today,
+  driver,
+  onDay,
   dogs,
   rows,
   closed,
@@ -29,7 +31,10 @@ export function WeekTable({
   height,
 }: {
   days: string[];
+  // der oben angezeigte Tag
   today: string;
+  driver: (day: string) => string;
+  onDay: (day: string) => void;
   dogs: { id: string; name: string }[];
   rows: ViewRow[];
   closed: (day: string) => boolean;
@@ -75,14 +80,20 @@ export function WeekTable({
               const empty = closed(day) && count(day) === 0;
               return (
                 <View key={day} style={{ width: column, backgroundColor: isToday ? colors.primarySoft : 'transparent', paddingBottom: 4 }}>
-                  <View style={{ alignItems: 'center', minHeight: HEAD, justifyContent: 'center', backgroundColor: isToday ? colors.primary : 'transparent' }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${longDay(parseIso(day))} oben anzeigen, es fährt ${driver(day)}`}
+                    accessibilityState={{ selected: isToday }}
+                    onPress={() => onDay(day)}
+                    style={{ alignItems: 'center', minHeight: HEAD, justifyContent: 'center', backgroundColor: isToday ? colors.primary : 'transparent' }}
+                  >
                     <Text style={{ color: isToday ? colors.onPrimary : colors.text, fontWeight: '700', fontSize: 14 }}>
                       {shortDay(parseIso(day))} {parseIso(day).getDate()}.
                     </Text>
-                    <Text numberOfLines={1} style={{ color: isToday ? colors.onPrimary : colors.muted, fontSize: 11.5 }}>
-                      {empty ? 'zu' : `${count(day)} ${count(day) === 1 ? 'Hund' : 'Hunde'}`}
+                    <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: isToday ? colors.onPrimary : colors.muted, fontSize: 11.5 }}>
+                      {empty ? 'zu' : `${driver(day)} · ${count(day)}`}
                     </Text>
-                  </View>
+                  </Pressable>
                   <View style={{ paddingHorizontal: 2, paddingTop: 4, gap: GAP }}>
                     {dogs.map((dog) => {
                       const r = byKey.get(keyOf(dog.id, day));

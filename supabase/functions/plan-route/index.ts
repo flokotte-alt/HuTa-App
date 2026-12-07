@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
       departureTime: new Date(Date.now() + 60_000).toISOString(),
       optimizeWaypointOrder: !!optimize && stops.length > 1,
     },
-    'routes.optimizedIntermediateWaypointIndex,routes.legs.duration',
+    'routes.optimizedIntermediateWaypointIndex,routes.legs.duration,routes.polyline.encodedPolyline',
   );
   if (!r.ok) return json({ available: false, error: `Google: ${r.status}` });
   const data = await r.json();
@@ -107,5 +107,5 @@ Deno.serve(async (req) => {
   const order = idx.length === stops.length && idx.every((i) => i >= 0) ? idx : stops.map((_, i) => i);
   // legs[i] = Fahrzeit vom (i)-ten zum (i+1)-ten Punkt
   const legSeconds: number[] = (route.legs ?? []).map((l: { duration?: string }) => seconds(l.duration));
-  return json({ available: true, order, legSeconds });
+  return json({ available: true, order, legSeconds, polyline: route.polyline?.encodedPolyline ?? null });
 });

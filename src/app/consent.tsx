@@ -36,13 +36,14 @@ export default function Consent() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <Screen>
-        <H1>Datenschutz</H1>
+        <H1>Datenschutz und AGB</H1>
         <T>
           Die App verarbeitet Daten deines Hundes und deine Kontaktdaten, damit die Abholung klappt. Der Standort des Fahrzeugs wird nur
           während einer Fahrt geteilt. Wir schicken dir Push-Nachrichten, wenn wir bald bei dir sind.
         </T>
         <Card>
-          <LinkRow title="Datenschutzdokument lesen" icon="document-text-outline" onPress={() => router.push('/privacy')} />
+          <LinkRow title="Datenschutzerklärung lesen" icon="document-text-outline" onPress={() => router.push('/privacy')} />
+          <LinkRow title="AGB lesen" icon="reader-outline" onPress={() => router.push('/terms')} />
         </Card>
         <Card>
           <SwitchRow label="Ich bin einverstanden" hint={CONSENT_SUMMARY} value={checked} onChange={setChecked} />

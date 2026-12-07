@@ -116,6 +116,7 @@ export default function Profile() {
 
       <Card>
         <LinkRow title="Datenschutz" icon="document-text-outline" onPress={() => router.push('/privacy')} />
+        <LinkRow title="AGB" icon="reader-outline" onPress={() => router.push('/terms')} />
       </Card>
       <Btn kind="ghost" title="Abmelden" onPress={signOut} />
     </Screen>

@@ -38,6 +38,7 @@ function Screens() {
         <Stack.Screen name="defaults" options={{ ...header, title: 'Standardwerte' }} />
         <Stack.Screen name="password" options={{ ...header, title: 'Passwort ändern' }} />
         <Stack.Screen name="privacy" options={{ ...header, title: 'Datenschutz' }} />
+        <Stack.Screen name="terms" options={{ ...header, title: 'AGB' }} />
       </Stack>
     </>
   );

@@ -1,7 +1,7 @@
-// Home der Dienstleister: oben kompakt die Tagesliste, darunter die Woche. Aenderungen werden gesammelt,
+// Home der Dienstleister: oben die Tagesliste (heute oder der in der Woche angetippte Tag), darunter die Woche. Aenderungen werden gesammelt,
 // mit "Speichern" fuer alle Dienstleister gesichert und mit "Veroeffentlichen" an die Kunden gegeben.
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { AppState, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -9,6 +9,7 @@ import { Btn, Badge, Chip, Grow, IconBtn, Row, Sheet, Spinner, T } from '@/compo
 import { DayEntrySheet, type Station } from '@/components/DayEntrySheet';
 import { WeekTable, type Cell } from '@/components/WeekTable';
 import { useAuth } from '@/lib/auth';
+import { DRIVERS, driverOf } from '@/lib/drivers';
 import { addDays, dayLabel, iso, longDay, mondayOf, parseIso, rangeLabel, shortDate, weekNo } from '@/lib/dates';
 import { confirmDialog, notify } from '@/lib/dialog';
 import { useLive } from '@/lib/live';
@@ -32,7 +33,7 @@ import { PERIOD_LABEL, useTheme } from '@/lib/theme';
 
 type Direction = 'morning' | 'afternoon';
 type Cand = { dog_id: string; dog_name: string; station_label: string | null; handover: string };
-type DayData = { day: string; morning: Cand[]; afternoon: Cand[]; trips: { direction: Direction; state: string }[]; earlier: Direction[] };
+type DayData = { day: string; morning: Cand[]; afternoon: Cand[]; trips: { direction: Direction; state: string; is_test: boolean }[] };
 type Dog = { id: string; name: string; customer_id: string; address: string | null; home_station_id: string | null; handover_note: string | null };
 type Vac = { customer_id: string; date_from: string; date_to: string };
 type Closure = { date_from: string; date_to: string; note: string | null };
@@ -45,6 +46,8 @@ type WeekData = {
   stations: Station[];
   vacations: Vac[];
   closures: Closure[];
+  // Abweichungen von der Wochenregel, wer faehrt
+  drivers: { day: string; driver: string }[];
   // Tage aller gespeicherten, noch nicht veroeffentlichten Eintraege (alle Wochen)
   draftDays: string[];
 };
@@ -70,9 +73,14 @@ export default function ProviderHome() {
   const params = useLocalSearchParams<{ week?: string }>();
   const [monday, setMonday] = useState<string | null>(null);
   const [today, setToday] = useState<DayData | null>(null);
+  // In der Woche angetippter Tag. null: von selbst der heutige (am Wochenende der naechste Betriebstag)
+  const [picked, setPicked] = useState<string | null>(null);
+  const [choosingDriver, setChoosingDriver] = useState(false);
   const [week, setWeek] = useState<WeekData | null>(null);
   const [cell, setCell] = useState<Cell | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
+  // Im "+"-Fenster angehakte Hunde
+  const [chosen, setChosen] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -86,29 +94,36 @@ export default function ProviderHome() {
     if (params.week) setMonday(mondayIso(params.week));
   }, [params.week]);
 
+  // Wird die App wieder geoeffnet, zaehlt wieder das aktuelle Datum
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      setPicked(null);
+      setMonday(null);
+    });
+    return () => sub.remove();
+  }, []);
+
   const loadDay = useCallback(async () => {
-    const { data: day, error } = await supabase.rpc('home_day');
+    const { data: home, error } = await supabase.rpc('home_day');
     if (error) return;
-    const now = iso(new Date());
-    const [m, a, t, e] = await Promise.all([
+    const day = picked ?? (home as string);
+    const [m, a, t] = await Promise.all([
       supabase.rpc('trip_candidates', { p_day: day, p_direction: 'morning' }),
       supabase.rpc('trip_candidates', { p_day: day, p_direction: 'afternoon' }),
-      supabase.from('trips').select('direction, state').eq('day', day),
-      // Fahrten von heute bleiben erreichbar, auch wenn die Liste schon beim naechsten Betriebstag ist
-      supabase.from('trips').select('direction').eq('day', now).eq('state', 'done').order('direction', { ascending: false }),
+      supabase.from('trips').select('direction, state, is_test').eq('day', day),
     ]);
     if (m.error || a.error || t.error) return;
-    const earlier = day === now ? [] : (e.data ?? []).map((x) => x.direction as Direction);
-    setToday({ day: day as string, morning: m.data as Cand[], afternoon: a.data as Cand[], trips: t.data as DayData['trips'], earlier });
-    setMonday((current) => current ?? mondayIso(day as string));
-  }, []);
+    setToday({ day, morning: m.data as Cand[], afternoon: a.data as Cand[], trips: t.data as DayData['trips'] });
+    setMonday((current) => current ?? mondayIso(day));
+  }, [picked]);
 
   const loadWeek = useCallback(async () => {
     if (!monday) return;
     const friday = iso(addDays(parseIso(monday), 4));
     // Fuer "Verschieben" werden auch die Schliesstage der Folgewochen gebraucht
     const horizon = iso(addDays(parseIso(monday), 27));
-    const [p, d, r, dr, s, v, c, n] = await Promise.all([
+    const [p, d, r, dr, s, v, c, n, fahrer] = await Promise.all([
       supabase.rpc('plan_rows', { p_from: monday, p_to: friday }),
       supabase.from('dogs').select('id, name, customer_id, address, home_station_id, handover_note').eq('active', true).order('name'),
       supabase.from('dog_rules').select('dog_id, period, handover, station_id'),
@@ -117,6 +132,7 @@ export default function ProviderHome() {
       supabase.from('vacations').select('customer_id, date_from, date_to').lte('date_from', friday).gte('date_to', monday),
       supabase.from('closures').select('date_from, date_to, note').lte('date_from', horizon).gte('date_to', monday).order('date_from'),
       supabase.from('week_entries').select('day').eq('published', false),
+      supabase.from('day_drivers').select('day, driver').gte('day', monday).lte('day', friday),
     ]);
     if (p.error || d.error || n.error) return;
     const rows = p.data as PlanRow[];
@@ -130,6 +146,7 @@ export default function ProviderHome() {
       stations: (s.data as Station[]) ?? [],
       vacations: (v.data as Vac[]) ?? [],
       closures: (c.data as Closure[]) ?? [],
+      drivers: (fahrer.data as WeekData['drivers']) ?? [],
       draftDays: ((n.data as { day: string }[]) ?? []).map((x) => x.day),
     });
   }, [monday, update]);
@@ -139,21 +156,25 @@ export default function ProviderHome() {
   }, [loadDay, loadWeek]);
 
   // Speichert die andere Person, kommt das hier sofort an
-  const live = useLive(load, ['week_entries', 'dogs', 'vacations', 'closures', 'trips', 'app_settings'], 15000);
+  const live = useLive(load, ['week_entries', 'dogs', 'vacations', 'closures', 'trips', 'app_settings', 'day_drivers'], 15000);
 
   if (!today) return <Spinner />;
 
   // ---------- Tagesliste ----------
-  const stateOf = (d: Direction) => today.trips.find((t) => t.direction === d)?.state;
+  // Je Richtung kann es mehrere Fahrten geben: eine laufende zaehlt vor den beendeten
+  const stateOf = (d: Direction) => {
+    // Beendete Testfahrten zaehlen nicht
+    const states = today.trips.filter((t) => t.direction === d && !(t.is_test && t.state === 'done')).map((t) => t.state);
+    return states.includes('running') ? 'running' : states.includes('done') ? 'done' : undefined;
+  };
   const running = (['morning', 'afternoon'] as const).find((d) => stateOf(d) === 'running');
   const open = (d: Direction) => {
     setAsking(false);
     router.push(`/trip?direction=${d}&day=${today.day}`);
   };
-  // Laeuft eine Fahrt oder ist die Morgenfahrt beendet, wird nicht mehr nach der Fahrtart gefragt
+  // Laeuft eine Fahrt, geht es direkt dorthin, sonst wird nach der Fahrtart gefragt
   const startPlanning = () => {
     if (running) open(running);
-    else if (stateOf('morning') === 'done') open('afternoon');
     else setAsking(true);
   };
   const date = parseIso(today.day);
@@ -187,7 +208,19 @@ export default function ProviderHome() {
   const closureThisWeek = w?.closures.filter((c) => c.date_from <= days[4] && c.date_to >= days[0]) ?? [];
   const cellDog = cell && w?.dogs.find((d) => d.id === cell.dogId);
   const addable = adding ? (w?.dogs.filter((d) => !isPresent(rowOf(d.id, adding))) ?? []) : [];
-  const thisMonday = mondayIso(today.day);
+  const thisMonday = mondayIso(iso(new Date()));
+  // Wer an einem Tag faehrt: Abweichung aus der Datenbank, sonst die Wochenregel
+  const driver = (d: string) => w?.drivers.find((x) => x.day === d)?.driver ?? driverOf(d);
+
+  async function chooseDriver(day: string, name: string) {
+    setChoosingDriver(false);
+    const { error } =
+      name === driverOf(day)
+        ? await supabase.from('day_drivers').delete().eq('day', day)
+        : await supabase.from('day_drivers').upsert({ day, driver: name });
+    if (error) notify('Fehler', error.message);
+    await load();
+  }
 
   // ---------- Offene Aenderungen ----------
   const unsaved = Object.values(pending);
@@ -208,10 +241,19 @@ export default function ProviderHome() {
   // "+" unter einem Tag. Wurde der Hund gerade erst gestrichen, wird nur diese Streichung zurueckgenommen.
   function add(dogId: string, d: string) {
     const row = rowOf(dogId, d);
-    setAdding(null);
     if (row?.w_status === 'removed' && row.unsaved) undo(dogId, d);
     else if (row?.w_status === 'removed' && row.draft) edit(dogId, d, null);
     else edit(dogId, d, { ...savedValues(undefined), status: 'registered' });
+  }
+
+  const closeAdding = () => {
+    setAdding(null);
+    setChosen([]);
+  };
+
+  function addChosen(d: string) {
+    for (const dogId of chosen) add(dogId, d);
+    closeAdding();
   }
 
   // Auf einen anderen Tag: am alten Tag gestrichen, am neuen eingetragen
@@ -312,10 +354,23 @@ export default function ProviderHome() {
             <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 28, fontWeight: '800', color: colors.text }}>
               {longDay(date)}, {shortDate(date)}
             </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12 }}>
             <Text style={{ fontSize: 18, fontWeight: '800', color: colors.primary }}>
               {count} {count === 1 ? 'Hund' : 'Hunde'}
-              {isToday ? ' heute' : <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}> · nächster Betriebstag</Text>}
+              {isToday ? ' heute' : ''}
             </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Es fährt ${driver(today.day)}. Ändern`}
+              onPress={() => setChoosingDriver(true)}
+              hitSlop={8}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+            >
+              <Ionicons name="car-outline" size={18} color={colors.primary} />
+              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>{driver(today.day)}</Text>
+              <Ionicons name="chevron-down" size={16} color={colors.primary} />
+            </Pressable>
+            </View>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -367,7 +422,6 @@ export default function ProviderHome() {
             ))}
           </View>
         </View>
-        {today.earlier.map((d) => link(`Heutige ${PERIOD_LABEL[d]} ansehen`, () => router.push(`/trip?direction=${d}&day=${iso(new Date())}`)))}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: -4 }}>
           <IconBtn icon="chevron-back" label="Woche zurück" onPress={() => setMonday(iso(addDays(parseIso(shownMonday), -7)))} />
@@ -376,7 +430,11 @@ export default function ProviderHome() {
               KW {weekNo(parseIso(shownMonday))} · {shortDate(parseIso(days[0]))} – {shortDate(parseIso(days[4]))}
               {parseIso(days[0]).getFullYear() !== new Date().getFullYear() ? ` ${parseIso(days[0]).getFullYear()}` : ''}
             </Text>
-            {shownMonday !== thisMonday && link('Heute', () => setMonday(thisMonday))}
+            {(shownMonday !== thisMonday || picked !== null) &&
+              link('Heute', () => {
+                setPicked(null);
+                setMonday(thisMonday);
+              })}
           </View>
           <IconBtn icon="chevron-forward" label="Woche vor" onPress={() => setMonday(iso(addDays(parseIso(shownMonday), 7)))} />
         </View>
@@ -395,6 +453,8 @@ export default function ProviderHome() {
               height={viewHeight && tableTop ? viewHeight - tableTop - 40 : undefined}
               days={days}
               today={today.day}
+              driver={driver}
+              onDay={setPicked}
               dogs={w.dogs}
               rows={rows}
               closed={closed}
@@ -464,7 +524,7 @@ export default function ProviderHome() {
         />
       )}
 
-      <Sheet visible={!!adding} onClose={() => setAdding(null)} title={adding ? `Hinzufügen am ${dayLabel(parseIso(adding))}` : ''}>
+      <Sheet visible={!!adding} onClose={closeAdding} title={adding ? `Hinzufügen am ${dayLabel(parseIso(adding))}` : ''}>
         {adding && closed(adding) && <T bold>An diesem Tag ist geschlossen.</T>}
         {adding && addable.length === 0 && <T muted>Alle Hunde sind an diesem Tag schon eingetragen.</T>}
         <Row wrap>
@@ -476,11 +536,26 @@ export default function ProviderHome() {
                 <Chip
                   key={d.id}
                   title={`${d.name}${vacationOf(d.id, adding) ? ' (Urlaub)' : ''}${justRemoved ? ' (gerade gestrichen)' : ''}`}
-                  onPress={() => add(d.id, adding)}
+                  active={chosen.includes(d.id)}
+                  onPress={() => setChosen((c) => (c.includes(d.id) ? c.filter((x) => x !== d.id) : [...c, d.id]))}
                 />
               );
             })}
         </Row>
+        {adding && addable.length > 0 && (
+          <Btn
+            title={chosen.length === 0 ? 'Hunde antippen' : chosen.length === 1 ? '1 Hund hinzufügen' : `${chosen.length} Hunde hinzufügen`}
+            icon="add"
+            disabled={chosen.length === 0}
+            onPress={() => addChosen(adding)}
+          />
+        )}
+      </Sheet>
+
+      <Sheet visible={choosingDriver} onClose={() => setChoosingDriver(false)} title={`Wer fährt am ${dayLabel(date)}?`}>
+        {DRIVERS.map((name) => (
+          <Btn key={name} kind={driver(today.day) === name ? 'primary' : 'secondary'} title={name} onPress={() => chooseDriver(today.day, name)} />
+        ))}
       </Sheet>
 
       <Sheet visible={asking} onClose={() => setAsking(false)} title="Welche Fahrt?">

@@ -8,8 +8,8 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { DriveMap } from '@/components/DriveMap';
 import type { DriveMapHandle } from '@/components/driveMapTypes';
-import { RouteSketch } from '@/components/RouteSketch';
-import { Btn, Card, Dropdown, Grow, H2, IconBtn, Row, Screen, Sheet, Spinner, T } from '@/components/ui';
+import { RouteMap } from '@/components/RouteMap';
+import { Btn, Card, Dropdown, Grow, H2, IconBtn, Row, Screen, Sheet, Spinner, SwitchRow, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { confirmDialog, notify } from '@/lib/dialog';
 import { dayLabel, iso, parseIso, timeLabel } from '@/lib/dates';
@@ -48,9 +48,21 @@ export default function TripScreen() {
 
   const [trip, setTrip] = useState<Trip | null | undefined>(undefined);
   const [stops, setStops] = useState<RunStop[]>([]);
+  // Nach einer beendeten Fahrt eine weitere planen
+  const [again, setAgain] = useState(false);
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('trips').select('*').eq('day', day).eq('direction', direction).maybeSingle();
+    // Die zuletzt gestartete Fahrt dieser Richtung (eine laufende ist immer die neueste)
+    const { data, error } = await supabase
+      .from('trips')
+      .select('*')
+      .eq('day', day)
+      .eq('direction', direction)
+      // Beendete Testfahrten werden nicht mehr angezeigt
+      .or('is_test.eq.false,state.eq.running')
+      .order('started_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
     if (error) return;
     const t = (data as Trip | null) ?? null;
     if (t) {
@@ -75,10 +87,18 @@ export default function TripScreen() {
         ) : (
           <Watch trip={trip} stops={stops} reload={load} />
         )
-      ) : trip?.state === 'done' ? (
-        <Done trip={trip} stops={stops} reload={load} />
+      ) : trip?.state === 'done' && !again ? (
+        <Done trip={trip} stops={stops} onAgain={() => setAgain(true)} />
       ) : (
-        <Planning day={day} direction={direction} isToday={day === today} onStarted={load} />
+        <Planning
+          day={day}
+          direction={direction}
+          isToday={day === today}
+          onStarted={async () => {
+            await load();
+            setAgain(false);
+          }}
+        />
       )}
     </>
   );
@@ -98,6 +118,11 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
   const [manual, setManual] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [test, setTest] = useState(false);
+  const [line, setLine] = useState<string | null>(null);
+  const [bigMap, setBigMap] = useState(false);
+  const { height } = useWindowDimensions();
+  const { colors } = useTheme();
   const request = useRef(0);
 
   const load = useCallback(async () => {
@@ -145,6 +170,7 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
     setPlan(r.ordered);
     setEtas(r.etas);
     setSource(r.source);
+    setLine(r.polyline);
     setCalculating(false);
   }, []);
 
@@ -172,6 +198,7 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
     const list = [...plan];
     [list[i], list[j]] = [list[j], list[i]];
     setPlan(list);
+    setLine(null);
     setManual(true);
     calculate(list, start, end, false);
   }
@@ -184,6 +211,7 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
     const { error } = await supabase.rpc('start_trip', {
       p_day: day,
       p_direction: direction,
+      p_test: test,
       p_start_label: start.label,
       p_start_lat: start.lat,
       p_start_lng: start.lng,
@@ -206,12 +234,23 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
   const noStation = candidates.filter((c) => c.handover !== 'self' && !c.station_id).map((c) => c.dog_name);
   const starts = points.filter((p) => p.is_start);
   const ends = points.filter((p) => p.is_end);
-  const sketch = [
-    ...plan.map((s, i) => ({ lat: s.lat, lng: s.lng, label: s.label, number: i + 1 })),
-    ...(end && plan.length ? [{ ...end, label: `Ziel: ${end.label}` }] : []),
-  ];
 
+  // Die Karte steht fest ueber der Liste, damit Schieben und Zoomen nicht die Seite scrollt
   return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {start && end && plan.length > 0 && (
+        <>
+          <View style={{ height: Math.round(height * (bigMap ? 0.68 : 0.36)) }}>
+            <RouteMap
+              start={start}
+              stops={plan.map((s) => ({ lat: s.lat, lng: s.lng, label: s.label, dogs: s.dogs.map((d) => d.dog_name).join(', ') }))}
+              end={end}
+              line={line}
+            />
+          </View>
+          <Btn kind="ghost" title={bigMap ? 'Karte verkleinern' : 'Karte vergrößern'} icon={bigMap ? 'contract' : 'expand'} onPress={() => setBigMap(!bigMap)} />
+        </>
+      )}
     <Screen>
       <Dropdown
         label="Start"
@@ -235,11 +274,6 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
                 ? 'Berechnet mit aktuellen Verkehrsdaten.'
                 : 'Näherung ohne Verkehrsdaten (Reihenfolge nach Entfernung, Zeiten geschätzt).'}
           </T>
-          {plan.length > 0 && (
-            <View style={{ height: 220, borderRadius: 12, overflow: 'hidden' }}>
-              <RouteSketch stops={sketch} vehicle={start} />
-            </View>
-          )}
           {plan.length === 0 && !calculating && <T muted>Für diese Fahrt ist kein Hund an einer Station eingetragen.</T>}
           {plan.map((s, i) => (
             <Card key={s.station_id}>
@@ -289,13 +323,15 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
           </T>
         </Card>
       )}
-      <Btn big title="Fahrt starten" icon="play" onPress={startTrip} busy={busy} disabled={!isToday || !start || !end || plan.length === 0 || calculating} />
+      <SwitchRow label="Testfahrt" hint="Kunden bekommen keine Nachricht und sehen nichts von der Fahrt." value={test} onChange={setTest} />
+      <Btn big title={test ? 'Testfahrt starten' : 'Fahrt starten'} icon="play" onPress={startTrip} busy={busy} disabled={!isToday || !start || !end || plan.length === 0 || calculating} />
       {!isToday && (
         <T small muted center>
           Starten geht erst am Fahrtag.
         </T>
       )}
     </Screen>
+    </View>
   );
 }
 
@@ -440,7 +476,9 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
     if (!current) return;
     setBusy(true);
     try {
-      if (await arriveStop(trip.id, current)) await stopTracking();
+      const finished = await arriveStop(trip.id, current);
+      if (finished) await stopTracking();
+      if (finished && trip.is_test) notify('Testfahrt beendet', 'Die Kunden haben nichts davon mitbekommen.');
       await reload();
     } catch (e) {
       notify('Das hat nicht geklappt', e instanceof Error ? e.message : 'Bitte noch einmal tippen.');
@@ -485,6 +523,7 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
         <DriveMap ref={map} target={target} stops={sketch} vehicle={vehicle} onRemaining={publishEta} />
       </View>
       <View style={{ padding: 12, gap: 8, width: wide ? 340 : undefined, backgroundColor: colors.card, justifyContent: 'flex-end' }}>
+        {trip.is_test && <T bold>Testfahrt: Die Kunden bekommen nichts.</T>}
         {notice !== '' && (
           <View style={{ backgroundColor: colors.primarySoft, borderRadius: 8, padding: 10 }}>
             <T bold>{notice}</T>
@@ -606,7 +645,7 @@ function Watch({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
 
   return (
     <Screen>
-      <H2>Die Fahrt läuft</H2>
+      <H2>{trip.is_test ? 'Die Testfahrt läuft' : 'Die Fahrt läuft'}</H2>
       <T muted>{driver ? `${driver} fährt gerade.` : 'Gerade fährt jemand anderes.'} Du siehst hier den Stand mit.</T>
       <Btn
         kind="secondary"
@@ -626,7 +665,7 @@ function Watch({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
 
 // ---------------------------------------------------------------- Beendet
 
-function Done({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: () => Promise<void> }) {
+function Done({ trip, stops, onAgain }: { trip: Trip; stops: RunStop[]; onAgain: () => void }) {
   const router = useRouter();
   const today = iso(new Date());
   const [toEnd, setToEnd] = useState(false);
@@ -652,24 +691,13 @@ function Done({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: (
   return (
     <Screen>
       <H2>Die Fahrt ist beendet</H2>
+      {trip.day === today && <Btn kind="secondary" title="Neue Route planen" icon="add" onPress={onAgain} />}
       {trip.end_label && trip.day === today && <Btn title={`Zum Ziel navigieren: ${trip.end_label}`} icon="navigate" onPress={() => setToEnd(true)} />}
       {trip.direction === 'morning' && (
         <Btn kind="secondary" title="Weiter zur Nachmittagsfahrt" onPress={() => router.replace(`/trip?direction=afternoon&day=${trip.day}`)} />
       )}
       <Btn kind="ghost" title="Zur Tagesliste" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       <StopList stops={stops} />
-      {trip.day === today && (
-        <Btn
-          kind="ghost"
-          title="Diese Fahrt neu planen"
-          onPress={() =>
-            confirmDialog('Fahrt neu planen?', 'Die beendete Fahrt wird verworfen, damit du sie neu starten kannst.', 'Neu planen', async () => {
-              await supabase.from('trips').delete().eq('id', trip.id);
-              reload();
-            })
-          }
-        />
-      )}
     </Screen>
   );
 }

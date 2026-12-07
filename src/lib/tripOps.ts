@@ -26,6 +26,7 @@ export type Trip = {
   direction: 'morning' | 'afternoon';
   state: 'planned' | 'running' | 'done';
   driver_id: string | null;
+  is_test: boolean;
   start_label: string | null;
   start_lat: number | null;
   start_lng: number | null;

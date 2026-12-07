@@ -1,10 +1,11 @@
 // Home der Kunden: oben die laufende Fahrt, dann Schliesszeiten, darunter die Wochenliste (nur lesen) als Tabelle
 // wie bei den Dienstleistern. Der eigene Hund steht oben und ist gruen.
+// Darunter steht je Tag, wo er geholt und gebracht wird.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PanResponder, Text, useWindowDimensions, View } from 'react-native';
 import { CustomerMap } from '@/components/CustomerMap';
 import { Badge, Btn, Card, Grow, H2, IconBtn, Row, Screen, Spinner, T } from '@/components/ui';
-import { addDays, currentWeekMonday, iso, parseIso, rangeLabel, shortDate, shortDay, timeLabel } from '@/lib/dates';
+import { addDays, currentWeekMonday, dayLabel, iso, parseIso, rangeLabel, shortDate, shortDay, timeLabel } from '@/lib/dates';
 import { notify } from '@/lib/dialog';
 import { useLive } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
@@ -28,6 +29,16 @@ type TripRow = {
   lng: number;
 };
 type WeekRow = { day: string; dog_name: string; own: boolean; status: 'registered' | 'cancelled_billed' };
+type Place = {
+  day: string;
+  dog_name: string;
+  status: 'registered' | 'cancelled_billed';
+  morning_handover: Handover;
+  morning_station: string | null;
+  afternoon_handover: Handover;
+  afternoon_station: string | null;
+};
+type Handover = 'station' | 'apartment' | 'self';
 type Closure = { id: string; date_from: string; date_to: string; note: string | null };
 
 const WEEKS_AHEAD = 1; // diese Woche und eine weiter (in der Datenbank genauso begrenzt)
@@ -37,20 +48,21 @@ const names = (rows: TripRow[]) => rows.map((r) => r.dog_name).join(' und ');
 export default function CustomerHome() {
   const [trips, setTrips] = useState<TripRow[]>([]);
   const [offset, setOffset] = useState(0);
-  const [week, setWeek] = useState<{ monday: string; rows: WeekRow[] } | null>(null);
+  const [week, setWeek] = useState<{ monday: string; rows: WeekRow[]; places: Place[] } | null>(null);
   const [closures, setClosures] = useState<Closure[]>([]);
   const [dogs, setDogs] = useState<number | null>(null);
   const monday = iso(addDays(currentWeekMonday(), offset * 7));
 
   const load = useCallback(async () => {
-    const [t, w, c, d] = await Promise.all([
+    const [t, w, c, d, places] = await Promise.all([
       supabase.rpc('my_trip_status'),
       supabase.rpc('customer_week', { p_monday: monday }),
       supabase.from('closures').select('*').gte('date_to', iso(new Date())).lte('date_from', iso(addDays(new Date(), 28))).order('date_from'),
       supabase.rpc('my_dogs'),
+      supabase.rpc('my_week_places', { p_monday: monday }),
     ]);
     if (!t.error) setTrips((t.data as TripRow[]) ?? []);
-    if (!w.error) setWeek({ monday, rows: (w.data as WeekRow[]) ?? [] });
+    if (!w.error) setWeek({ monday, rows: (w.data as WeekRow[]) ?? [], places: (places.data as Place[]) ?? [] });
     if (!c.error) setClosures((c.data as Closure[]) ?? []);
     if (!d.error) setDogs(((d.data as unknown[]) ?? []).length);
   }, [monday]);
@@ -109,6 +121,7 @@ export default function CustomerHome() {
           <WeekColumns days={days} rows={week.rows} closed={(day) => closures.some((c) => c.date_from <= day && c.date_to >= day)} />
         )}
       </View>
+      {week?.monday === monday && <Places places={week.places} />}
     </Screen>
   );
 }
@@ -166,6 +179,42 @@ function WeekColumns({ days, rows, closed }: { days: string[]; rows: WeekRow[]; 
         );
       })}
     </View>
+  );
+}
+
+const placeText = (period: 'morning' | 'afternoon', handover: Handover, station: string | null, dog: string) => {
+  const morning = period === 'morning';
+  if (handover === 'apartment') return morning ? `Wir holen ${dog} in der Wohnung ab` : `Wir bringen ${dog} in die Wohnung`;
+  if (handover === 'self') return morning ? `Du bringst ${dog} selbst` : `Du holst ${dog} selbst ab`;
+  return `Abholstation ${station ?? 'noch offen'}`;
+};
+
+// Die eigenen Tage ab heute, mit Ort fuer morgens und nachmittags
+function Places({ places }: { places: Place[] }) {
+  const { colors } = useTheme();
+  const today = iso(new Date());
+  const upcoming = places.filter((p) => p.day >= today);
+  if (upcoming.length === 0) return null;
+  return (
+    <>
+      <H2>Holen und Bringen</H2>
+      {upcoming.map((p) => (
+        <Card key={p.day + p.dog_name} style={p.day === today ? { borderColor: colors.own, borderWidth: 2 } : undefined}>
+          <T bold>
+            {p.dog_name}, {dayLabel(parseIso(p.day))}
+            {p.day === today ? ' (heute)' : ''}
+          </T>
+          {p.status === 'cancelled_billed' ? (
+            <T muted>Abgesagt</T>
+          ) : (
+            <>
+              <T>Morgens: {placeText('morning', p.morning_handover, p.morning_station, p.dog_name)}</T>
+              <T>Nachmittags: {placeText('afternoon', p.afternoon_handover, p.afternoon_station, p.dog_name)}</T>
+            </>
+          )}
+        </Card>
+      ))}
+    </>
   );
 }
 

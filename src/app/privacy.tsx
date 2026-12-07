@@ -1,11 +1,11 @@
 import { Card, H2, Screen, T } from '@/components/ui';
-import { PRIVACY_NOTE, PRIVACY_TEXT } from '@/lib/legal';
+import { LEGAL_DATE, PRIVACY_TEXT } from '@/lib/legal';
 
 export default function Privacy() {
   return (
     <Screen>
       <T small muted>
-        {PRIVACY_NOTE}
+        {LEGAL_DATE}
       </T>
       {PRIVACY_TEXT.map((p) => (
         <Card key={p.title}>

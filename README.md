@@ -16,21 +16,25 @@ Supabase-Projekt, eigene App-Kennung (`de.dogworker.huta`).
 - Einstellungen: Urlaubsübersicht, Schließzeiten, Stationen (Start und Ziel), Standardwerte, Dunkelmodus, Konto.
 - Fahrt: Route vorschlagen (mit Verkehrsdaten, sobald der Google-Schlüssel eingetragen ist, sonst Näherung),
   Reihenfolge anpassen, Navigation ohne Ansagen im selben Bildschirm, Strecke wird laufend geprüft,
-  großer Knopf für den nächsten Stopp.
+  großer Knopf für den nächsten Stopp. Zoombare Karte in der Planung, "Testfahrt" ohne Nachrichten an Kunden,
+  mehrere Fahrten je Tag, "wer fährt" je Tag.
 
 **Kunden** (Tabs Home, Album, Profil)
-- Live-Banner mit Countdown, Karte, Wohnungs-Button (wenn freigeschaltet) und Bestätigung.
+- Live-Banner mit Countdown, Treffpunkt auf der Karte (kein Fahrzeug-Standort), Wohnungs-Button (wenn freigeschaltet)
+  und Bestätigung.
+- Wo der eigene Hund geholt und gebracht wird. Datenschutz und AGB als Seiten in der App.
 - Hinweis auf Schließzeiten, Wochenliste (nur lesen, nur Veröffentlichtes, eigene Hunde hervorgehoben).
 - Album ansehen, speichern, mit Emojis reagieren.
 - Urlaub eintragen, Passwort ändern, Dunkelmodus.
 
 **Push-Nachrichten** (vom Server): etwa 15 Minuten vor Ankunft an alle, die zur Station kommen, und 5 Minuten vorher
-dringend an alle, die noch nicht bestätigt haben. Zeiten und eine zusätzliche Start-Nachricht sind einstellbar.
+dringend an alle, die noch nicht bestätigt haben. Beim Start geht "Wir sind losgefahren" an die Kunden der Fahrt.
+Zeiten und Start-Nachricht sind einstellbar.
 
 ## Noch nicht enthalten
 
 CarPlay und Android Auto, Bezahlen, Google- oder Apple-Login, Anfragen oder Krankmeldungen (laufen über WhatsApp),
-endgültige Datenschutzerklärung und AGB.
+anwaltlich geprüfte Rechtstexte.
 
 ## Updates und Builds
 
