@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Btn, H1, IconBtn, Row, Screen, Sheet, Spinner, T } from './ui';
 import { useAuth } from '@/lib/auth';
 import { EMOJIS, pickMedia, removeMedia, saveToDevice, uploadMedia, type AlbumItem, type Reaction } from '@/lib/album';
-import { dayLabel, timeLabel } from '@/lib/dates';
+import { dayLabel, shortDate, timeLabel } from '@/lib/dates';
 import { confirmDialog, notify } from '@/lib/dialog';
 import { useLive } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
@@ -139,6 +139,10 @@ export function AlbumScreen() {
                   </>
                 )}
               </Pressable>
+              <Text style={{ fontSize: 11.5, color: colors.muted, paddingTop: 2 }}>
+                Neu am {shortDate(new Date(item.uploaded_at))}
+                {'\n'}Weg am {shortDate(new Date(item.expires_at))}
+              </Text>
               {reactions.length > 0 && (
                 <Text style={{ fontSize: 13, color: colors.text, paddingTop: 2 }}>
                   {reactions.map((r) => `${r.emoji} ${r.total}`).join('  ')}
@@ -239,6 +243,9 @@ function Viewer({
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
             <IconBtn icon="close" label="Schließen" onPress={onClose} />
             <View style={{ flex: 1 }}>
+              <T small muted center>
+                Hochgeladen am {dayLabel(new Date(item.uploaded_at))}
+              </T>
               <T small muted center>
                 Wird am {dayLabel(expires)} um {timeLabel(expires)} Uhr gelöscht
               </T>

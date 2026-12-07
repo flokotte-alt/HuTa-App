@@ -33,7 +33,7 @@ import { PERIOD_LABEL, useTheme } from '@/lib/theme';
 type Direction = 'morning' | 'afternoon';
 type Cand = { dog_id: string; dog_name: string; station_label: string | null; handover: string };
 type DayData = { day: string; morning: Cand[]; afternoon: Cand[]; trips: { direction: Direction; state: string }[]; earlier: Direction[] };
-type Dog = { id: string; name: string; customer_id: string; address: string | null; home_station_id: string | null };
+type Dog = { id: string; name: string; customer_id: string; address: string | null; home_station_id: string | null; handover_note: string | null };
 type Vac = { customer_id: string; date_from: string; date_to: string };
 type Closure = { date_from: string; date_to: string; note: string | null };
 type WeekData = {
@@ -76,6 +76,9 @@ export default function ProviderHome() {
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  // Fuer die Hoehe der Wochentabelle: sichtbare Hoehe und Beginn der Tabelle
+  const [viewHeight, setViewHeight] = useState(0);
+  const [tableTop, setTableTop] = useState(0);
   const { pending, pendingRef, update } = usePending(session?.user.id);
 
   // Aus der Urlaubsuebersicht direkt zu einer Woche springen
@@ -107,7 +110,7 @@ export default function ProviderHome() {
     const horizon = iso(addDays(parseIso(monday), 27));
     const [p, d, r, dr, s, v, c, n] = await Promise.all([
       supabase.rpc('plan_rows', { p_from: monday, p_to: friday }),
-      supabase.from('dogs').select('id, name, customer_id, address, home_station_id').eq('active', true).order('name'),
+      supabase.from('dogs').select('id, name, customer_id, address, home_station_id, handover_note').eq('active', true).order('name'),
       supabase.from('dog_rules').select('dog_id, period, handover, station_id'),
       supabase.from('dog_day_rules').select('dog_id, weekday, period, handover, station_id'),
       supabase.from('stations').select('id, label').eq('archived', false).eq('is_home', false).order('label'),
@@ -162,7 +165,8 @@ export default function ProviderHome() {
       const m = today.morning.find((c) => c.dog_id === id);
       const a = today.afternoon.find((c) => c.dog_id === id);
       const where = m && a && place(m) !== place(a) ? `${place(m)} → ${place(a)}` : place((m ?? a)!);
-      return { id, name, where };
+      const note = week?.dogs.find((d) => d.id === id)?.handover_note;
+      return { id, name, where, note };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -299,17 +303,18 @@ export default function ProviderHome() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
-        contentContainerStyle={{ padding: 12, paddingTop: 6, gap: 8, width: '100%', maxWidth: 720, alignSelf: 'center' }}
+        onLayout={(e) => setViewHeight(e.nativeEvent.layout.height)}
+        contentContainerStyle={{ padding: 12, paddingTop: 4, paddingBottom: 6, gap: 6, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.onRefresh} tintColor={colors.primary} />}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ flex: 1 }}>
-            <Text accessibilityRole="header" style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>
+            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 28, fontWeight: '800', color: colors.text }}>
               {longDay(date)}, {shortDate(date)}
             </Text>
-            <Text style={{ fontSize: 13, color: colors.muted }}>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.primary }}>
               {count} {count === 1 ? 'Hund' : 'Hunde'}
-              {isToday ? '' : ' · nächster Betriebstag'}
+              {isToday ? ' heute' : <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}> · nächster Betriebstag</Text>}
             </Text>
           </View>
           <Pressable
@@ -332,7 +337,7 @@ export default function ProviderHome() {
           </Pressable>
         </View>
 
-        <View style={{ backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, paddingVertical: 8, paddingHorizontal: 10, gap: 6 }}>
+        <View style={{ backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, paddingVertical: 3, paddingHorizontal: 10, gap: 4 }}>
           {(stateOf('morning') || stateOf('afternoon')) && (
             <Row wrap>
               {(['morning', 'afternoon'] as const).map((d) =>
@@ -346,13 +351,18 @@ export default function ProviderHome() {
             </Row>
           )}
           {dayDogs.length === 0 && <T muted>Keine Hunde eingetragen.</T>}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 3 }}>
-            {dayDogs.map((dog) => (
-              <View key={dog.id} style={{ width: '50%', paddingRight: 6 }}>
-                <Text numberOfLines={1} style={{ fontSize: 13.5, color: colors.text }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {dayDogs.map((dog, i) => (
+              <View key={dog.id} style={{ width: '50%', paddingRight: 8, paddingVertical: 2, borderTopWidth: i < 2 ? 0 : 1, borderTopColor: colors.line }}>
+                <Text numberOfLines={1} style={{ fontSize: 15, color: colors.text }}>
                   <Text style={{ fontWeight: '700' }}>{dog.name}</Text>
-                  <Text style={{ fontSize: 11.5, color: colors.muted }}> {dog.where}</Text>
+                  <Text style={{ fontSize: 12, color: colors.muted }}>  {dog.where}</Text>
                 </Text>
+                {dog.note ? (
+                  <Text numberOfLines={2} style={{ fontSize: 12, fontWeight: '600', color: colors.primary }}>
+                    {dog.note}
+                  </Text>
+                ) : null}
               </View>
             ))}
           </View>
@@ -379,8 +389,10 @@ export default function ProviderHome() {
         ))}
 
         {w ? (
-          <>
+          <View style={{ gap: 4 }} onLayout={(e) => setTableTop(e.nativeEvent.layout.y)}>
             <WeekTable
+              // Platz bis zum unteren Rand, abzueglich Legende
+              height={viewHeight && tableTop ? viewHeight - tableTop - 40 : undefined}
               days={days}
               today={today.day}
               dogs={w.dogs}
@@ -390,10 +402,10 @@ export default function ProviderHome() {
               onPress={setCell}
               onAdd={setAdding}
             />
-            <Text style={{ fontSize: 11.5, color: colors.muted, textAlign: 'center' }}>
+            <Text style={{ fontSize: 11, color: colors.muted, textAlign: 'center' }}>
               Gestrichelt: nicht gespeichert · Gelb: nicht veröffentlicht · Grau: abgesagt · U: Urlaub · *: abweichend
             </Text>
-          </>
+          </View>
         ) : (
           <T muted>Woche wird geladen.</T>
         )}

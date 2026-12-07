@@ -1,9 +1,10 @@
-// Home der Kunden: oben die laufende Fahrt, dann Schliesszeiten, darunter die Wochenliste (nur lesen)
+// Home der Kunden: oben die laufende Fahrt, dann Schliesszeiten, darunter die Wochenliste (nur lesen) als Tabelle
+// wie bei den Dienstleistern. Der eigene Hund steht oben und ist gruen.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PanResponder, View } from 'react-native';
+import { PanResponder, Text, useWindowDimensions, View } from 'react-native';
 import { CustomerMap } from '@/components/CustomerMap';
 import { Badge, Btn, Card, Grow, H2, IconBtn, Row, Screen, Spinner, T } from '@/components/ui';
-import { addDays, currentWeekMonday, dayLabel, iso, parseIso, rangeLabel, shortDate, timeLabel } from '@/lib/dates';
+import { addDays, currentWeekMonday, iso, parseIso, rangeLabel, shortDate, shortDay, timeLabel } from '@/lib/dates';
 import { notify } from '@/lib/dialog';
 import { useLive } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
@@ -25,8 +26,6 @@ type TripRow = {
   station_label: string;
   lat: number;
   lng: number;
-  vehicle_lat: number | null;
-  vehicle_lng: number | null;
 };
 type WeekRow = { day: string; dog_name: string; own: boolean; status: 'registered' | 'cancelled_billed' };
 type Closure = { id: string; date_from: string; date_to: string; note: string | null };
@@ -56,7 +55,7 @@ export default function CustomerHome() {
     if (!d.error) setDogs(((d.data as unknown[]) ?? []).length);
   }, [monday]);
 
-  const live = useLive(load, ['app_settings', 'trip_location'], 15000);
+  const live = useLive(load, ['app_settings'], 15000);
 
   // Wischen blaettert die Woche
   const swipe = useRef(
@@ -107,53 +106,66 @@ export default function CustomerHome() {
             <Spinner />
           </View>
         ) : (
-          days.map((day) => (
-            <DayCard
-              key={day}
-              day={day}
-              rows={week.rows.filter((r) => r.day === day)}
-              closed={closures.find((c) => c.date_from <= day && c.date_to >= day)}
-            />
-          ))
+          <WeekColumns days={days} rows={week.rows} closed={(day) => closures.some((c) => c.date_from <= day && c.date_to >= day)} />
         )}
       </View>
     </Screen>
   );
 }
 
-function DayCard({ day, rows, closed }: { day: string; rows: WeekRow[]; closed?: Closure }) {
+// Montag bis Freitag in Spalten. Je Tag zuerst die eigenen Hunde, dann die anderen nach Namen.
+function WeekColumns({ days, rows, closed }: { days: string[]; rows: WeekRow[]; closed: (day: string) => boolean }) {
   const { colors } = useTheme();
-  const today = day === iso(new Date());
+  const { fontScale } = useWindowDimensions();
+  const today = iso(new Date());
   return (
-    <Card style={today ? { borderColor: colors.primary } : undefined}>
-      <T bold>
-        {dayLabel(parseIso(day))}
-        {today ? ', heute' : ''}
-      </T>
-      {rows.length === 0 && <T muted>{closed ? 'Geschlossen' : 'Kein Eintrag'}</T>}
-      <Row wrap>
-        {rows.map((r) => {
-          const cancelled = r.status === 'cancelled_billed';
-          return (
-            <View
-              key={r.dog_name + String(r.own)}
-              accessibilityLabel={`${r.dog_name}${r.own ? ', dein Hund' : ''}${cancelled ? ', abgesagt' : ''}`}
-              style={{
-                paddingHorizontal: r.own ? 10 : 2,
-                paddingVertical: 4,
-                borderRadius: 6,
-                backgroundColor: cancelled ? colors.cancelledBg : r.own ? colors.primary : 'transparent',
-              }}
-            >
-              <T small bold={r.own} color={cancelled ? colors.cancelledText : r.own ? colors.onPrimary : undefined}>
-                {r.dog_name}
-                {cancelled ? ' (abgesagt)' : ''}
-              </T>
+    <View style={{ flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.card }}>
+      {days.map((day) => {
+        const isToday = day === today;
+        const list = rows
+          .filter((r) => r.day === day)
+          .sort((a, b) => Number(b.own) - Number(a.own) || a.dog_name.localeCompare(b.dog_name));
+        return (
+          <View key={day} style={{ flex: 1, backgroundColor: isToday ? colors.primarySoft : 'transparent', paddingBottom: 6 }}>
+            <View style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44, backgroundColor: isToday ? colors.primary : 'transparent' }}>
+              <Text style={{ color: isToday ? colors.onPrimary : colors.text, fontWeight: '700', fontSize: 14 }}>
+                {shortDay(parseIso(day))} {parseIso(day).getDate()}.
+              </Text>
+              {list.length === 0 && closed(day) ? (
+                <Text style={{ color: isToday ? colors.onPrimary : colors.muted, fontSize: 11.5 }}>zu</Text>
+              ) : null}
             </View>
-          );
-        })}
-      </Row>
-    </Card>
+            <View style={{ paddingHorizontal: 2, paddingTop: 4, gap: 3 }}>
+              {list.map((r) => {
+                const cancelled = r.status === 'cancelled_billed';
+                const color = cancelled ? colors.cancelledText : r.own ? colors.onOwn : colors.text;
+                return (
+                  <View
+                    key={r.dog_name + String(r.own)}
+                    accessible
+                    accessibilityLabel={`${r.dog_name}${r.own ? ', dein Hund' : ''}${cancelled ? ', abgesagt' : ''}`}
+                    style={{
+                      minHeight: 30 * Math.max(1, fontScale),
+                      borderRadius: 7,
+                      borderWidth: 1,
+                      borderColor: r.own && !cancelled ? colors.own : colors.line,
+                      backgroundColor: cancelled ? colors.cancelledBg : r.own ? colors.own : colors.field,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingHorizontal: 1,
+                    }}
+                  >
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color, fontSize: 13, fontWeight: r.own ? '800' : '500' }}>
+                      {r.dog_name}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -255,10 +267,7 @@ function LiveBanner({ rows, reload }: { rows: TripRow[]; reload: () => Promise<v
               <T small muted>
                 Treffpunkt: {first.station_label}
               </T>
-              <CustomerMap
-                station={{ lat: first.lat, lng: first.lng, label: first.station_label }}
-                vehicle={first.vehicle_lat != null ? { lat: first.vehicle_lat, lng: first.vehicle_lng! } : null}
-              />
+              <CustomerMap station={{ lat: first.lat, lng: first.lng, label: first.station_label }} />
             </>
           )}
         </>

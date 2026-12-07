@@ -48,7 +48,7 @@ export async function startTracking(tripId: string): Promise<'ok' | 'denied' | '
       showsBackgroundLocationIndicator: true,
       foregroundService: {
         notificationTitle: 'Huta: Fahrt läuft',
-        notificationBody: 'Dein Standort wird mit den Kunden dieser Fahrt geteilt.',
+        notificationBody: 'Dein Standort wird für die Ankunftszeiten dieser Fahrt genutzt.',
       },
     });
   }

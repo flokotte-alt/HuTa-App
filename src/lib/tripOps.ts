@@ -9,7 +9,7 @@ export type RunDog = {
   handover: 'station' | 'apartment';
   thumb_at: string | null;
   apartment_requested_at: string | null;
-  dogs: { name: string } | null;
+  dogs: { name: string; handover_note: string | null } | null;
 };
 export type RunStop = {
   id: string;
@@ -37,7 +37,7 @@ export type Trip = {
 export async function loadStops(tripId: string): Promise<RunStop[] | null> {
   const { data, error } = await supabase
     .from('trip_stops')
-    .select('id, position, eta, arrived_at, extra_minutes, stations(label, lat, lng), trip_dogs(id, dog_id, handover, thumb_at, apartment_requested_at, dogs(name))')
+    .select('id, position, eta, arrived_at, extra_minutes, stations(label, lat, lng), trip_dogs(id, dog_id, handover, thumb_at, apartment_requested_at, dogs(name, handover_note))')
     .eq('trip_id', tripId)
     .order('position');
   if (error) return null;

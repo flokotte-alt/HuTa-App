@@ -11,7 +11,11 @@ import { useTheme } from '@/lib/theme';
 
 export type Cell = { dogId: string; day: string };
 
-const PILL = 26;
+// Zeilenhoehe je Hund: so gross wie moeglich, ohne dass gescrollt werden muss
+const PILL_MIN = 27;
+const PILL_MAX = 36;
+const HEAD = 44;
+const GAP = 3;
 
 export function WeekTable({
   days,
@@ -22,6 +26,7 @@ export function WeekTable({
   onVacation,
   onPress,
   onAdd,
+  height,
 }: {
   days: string[];
   today: string;
@@ -31,6 +36,8 @@ export function WeekTable({
   onVacation: (dogId: string, day: string) => boolean;
   onPress: (cell: Cell) => void;
   onAdd: (day: string) => void;
+  // verfuegbare Hoehe fuer die ganze Tabelle
+  height?: number;
 }) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
@@ -41,8 +48,13 @@ export function WeekTable({
   const byKey = new Map(rows.map((r) => [keyOf(r.dog_id, r.day), r]));
   const count = (day: string) => dogs.filter((d) => byKey.get(keyOf(d.id, day))?.w_status === 'registered').length;
 
+  // laengste Spalte samt "+"
+  const lines = 1 + Math.max(0, ...days.map((day) => dogs.filter((d) => isPresent(byKey.get(keyOf(d.id, day)))).length));
+  const fit = height ? Math.floor((height - HEAD - 10) / lines) - GAP : PILL_MIN;
+  const size = Math.min(PILL_MAX, Math.max(PILL_MIN, fit));
+
   const pill = {
-    minHeight: PILL,
+    minHeight: size,
     borderRadius: 7,
     borderWidth: 1,
     alignItems: 'center',
@@ -63,15 +75,15 @@ export function WeekTable({
               const empty = closed(day) && count(day) === 0;
               return (
                 <View key={day} style={{ width: column, backgroundColor: isToday ? colors.primarySoft : 'transparent', paddingBottom: 4 }}>
-                  <View style={{ alignItems: 'center', paddingVertical: 4, backgroundColor: isToday ? colors.primary : 'transparent' }}>
-                    <Text style={{ color: isToday ? colors.onPrimary : colors.text, fontWeight: '700', fontSize: 12.5 }}>
+                  <View style={{ alignItems: 'center', minHeight: HEAD, justifyContent: 'center', backgroundColor: isToday ? colors.primary : 'transparent' }}>
+                    <Text style={{ color: isToday ? colors.onPrimary : colors.text, fontWeight: '700', fontSize: 14 }}>
                       {shortDay(parseIso(day))} {parseIso(day).getDate()}.
                     </Text>
-                    <Text numberOfLines={1} style={{ color: isToday ? colors.onPrimary : colors.muted, fontSize: 10.5 }}>
+                    <Text numberOfLines={1} style={{ color: isToday ? colors.onPrimary : colors.muted, fontSize: 11.5 }}>
                       {empty ? 'zu' : `${count(day)} ${count(day) === 1 ? 'Hund' : 'Hunde'}`}
                     </Text>
                   </View>
-                  <View style={{ paddingHorizontal: 2, paddingTop: 4, gap: 3 }}>
+                  <View style={{ paddingHorizontal: 2, paddingTop: 4, gap: GAP }}>
                     {dogs.map((dog) => {
                       const r = byKey.get(keyOf(dog.id, day));
                       if (!r || !isPresent(r)) return null;
@@ -103,7 +115,7 @@ export function WeekTable({
                             opacity: pressed ? 0.6 : 1,
                           })}
                         >
-                          <Text numberOfLines={1} style={{ color, fontSize: 12.5, fontWeight: cancelled ? '400' : '600' }}>
+                          <Text numberOfLines={1} style={{ color, fontSize: size >= 32 ? 14 : 13, fontWeight: cancelled ? '400' : '600' }}>
                             {dog.name}
                             {changed ? '*' : ''}
                             {vacation ? <Text style={{ color: colors.vacation, fontWeight: '900' }}> U</Text> : null}

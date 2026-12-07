@@ -9,7 +9,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { DriveMap } from '@/components/DriveMap';
 import type { DriveMapHandle } from '@/components/driveMapTypes';
 import { RouteSketch } from '@/components/RouteSketch';
-import { Btn, Card, Chip, Grow, H2, IconBtn, Row, Screen, Sheet, Spinner, T } from '@/components/ui';
+import { Btn, Card, Dropdown, Grow, H2, IconBtn, Row, Screen, Sheet, Spinner, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { confirmDialog, notify } from '@/lib/dialog';
 import { dayLabel, iso, parseIso, timeLabel } from '@/lib/dates';
@@ -213,19 +213,13 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
 
   return (
     <Screen>
-      <H2>Start</H2>
-      <Row wrap>
-        {starts.map((p) => (
-          <Chip key={p.id} title={p.label} active={startId === p.id} onPress={() => setStartId(p.id)} />
-        ))}
-        <Chip title="Aktueller Standort" active={startId === HERE} onPress={chooseHere} />
-      </Row>
-      <H2>Ziel</H2>
-      <Row wrap>
-        {ends.map((p) => (
-          <Chip key={p.id} title={p.label} active={endId === p.id} onPress={() => setEndId(p.id)} />
-        ))}
-      </Row>
+      <Dropdown
+        label="Start"
+        value={startId ?? ''}
+        options={[...starts.map((p) => ({ value: p.id, title: p.label })), { value: HERE, title: 'Aktueller Standort' }]}
+        onChange={(id) => (id === HERE ? chooseHere() : setStartId(id))}
+      />
+      <Dropdown label="Ziel" value={endId ?? ''} options={ends.map((p) => ({ value: p.id, title: p.label }))} onChange={setEndId} />
       {(starts.length === 0 || ends.length === 0) && (
         <T muted>Markiere in den Einstellungen unter Stationen mindestens einen Startpunkt und einen Zielpunkt.</T>
       )}
@@ -328,10 +322,10 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
   const vehicleRef = useRef(vehicle);
   vehicleRef.current = vehicle;
 
-  // Standort teilen (auch im Hintergrund), Display bleibt an, Querformat erlaubt
+  // Standort fuer die Ankunftszeiten (auch im Hintergrund), Display bleibt an, Querformat erlaubt
   useEffect(() => {
     startTracking(trip.id).then((r) => {
-      if (r === 'denied') setLocationHint('Standort ist nicht erlaubt. Die Kunden sehen nur geschätzte Zeiten.');
+      if (r === 'denied') setLocationHint('Standort ist nicht erlaubt. Die Ankunftszeiten der Kunden sind dann nur geschätzt.');
       if (r === 'ok') askAlwaysLocationOnce();
     });
   }, [trip.id]);
@@ -524,6 +518,7 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
                 <T small muted>
                   {dogs.map((d) => `${d.dogs?.name}${d.handover === 'apartment' ? ' (Wohnung)' : d.thumb_at ? ' (bestätigt)' : ''}`).join(', ')}
                 </T>
+                <HandoverNotes dogs={dogs} />
               </Grow>
               <View style={{ alignItems: 'flex-end' }}>
                 <T small muted>
@@ -552,6 +547,21 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
   );
 }
 
+// Hinweise zum Abholen und Bringen der Hunde an einem Stopp
+function HandoverNotes({ dogs }: { dogs: RunStop['trip_dogs'] }) {
+  return (
+    <>
+      {dogs
+        .filter((d) => d.dogs?.handover_note)
+        .map((d) => (
+          <T key={d.id} bold>
+            {d.dogs!.name}: {d.dogs!.handover_note}
+          </T>
+        ))}
+    </>
+  );
+}
+
 function StopList({ stops }: { stops: RunStop[] }) {
   return (
     <>
@@ -565,6 +575,7 @@ function StopList({ stops }: { stops: RunStop[] }) {
               <T small muted>
                 {s.trip_dogs.map((d) => `${d.dogs?.name}${d.handover === 'apartment' ? ' (Wohnung)' : d.thumb_at ? ' (bestätigt)' : ''}`).join(', ')}
               </T>
+              <HandoverNotes dogs={s.trip_dogs} />
             </Grow>
             <T small muted>
               {s.arrived_at ? `erledigt ${timeLabel(s.arrived_at)}` : `gegen ${timeLabel(s.eta)}`}
@@ -601,7 +612,7 @@ function Watch({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
         kind="secondary"
         title="Fahrt auf diesem Handy übernehmen"
         onPress={() =>
-          confirmDialog('Fahrt übernehmen?', 'Dann teilt dieses Handy den Standort und führt die Navigation.', 'Übernehmen', async () => {
+          confirmDialog('Fahrt übernehmen?', 'Dann liefert dieses Handy die Ankunftszeiten und führt die Navigation.', 'Übernehmen', async () => {
             const { error } = await supabase.from('trips').update({ driver_id: session!.user.id }).eq('id', trip.id);
             if (error) notify('Fehler', error.message);
             reload();

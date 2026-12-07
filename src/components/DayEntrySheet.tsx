@@ -1,8 +1,7 @@
 // Auswahl zu einem Hund an einem Tag. Alles hier gilt nur fuer diesen Tag. Es wird erst vorgemerkt und
 // mit "Speichern" auf der Startseite gesichert.
-import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Btn, Chip, Divider, Row, Sheet, T } from './ui';
+import { Btn, Chip, Divider, Dropdown, Row, Sheet, T } from './ui';
 import { addDays, dayLabel, iso, mondayOf, parseIso, rangeLabel } from '@/lib/dates';
 import { isPresent, savedValues, type Rule, type Values, type ViewRow } from '@/lib/plan';
 import { HANDOVER_LABEL, PERIOD_LABEL, useTheme } from '@/lib/theme';
@@ -39,9 +38,6 @@ export function DayEntrySheet({
   onClose: () => void;
 }) {
   const { colors } = useTheme();
-  const [moving, setMoving] = useState(false);
-  useEffect(() => setMoving(false), [dog.id, day]);
-
   const status = row?.w_status ?? null;
   const present = isPresent(row);
   const values = savedValues(row);
@@ -101,14 +97,13 @@ export function DayEntrySheet({
 
       {present && (
         <>
-          <Btn kind="secondary" title="Auf anderen Tag verschieben" icon="swap-horizontal" onPress={() => setMoving(!moving)} />
-          {moving && (
-            <Row wrap>
-              {targets.map((d) => (
-                <Chip key={d} title={dayLabel(parseIso(d))} onPress={() => done(() => onMove(d))} />
-              ))}
-            </Row>
-          )}
+          <Dropdown
+            key={`move|${dog.id}|${day}`}
+            value=""
+            placeholder="Auf anderen Tag verschieben"
+            options={targets.map((d) => ({ value: d, title: dayLabel(parseIso(d)) }))}
+            onChange={(to) => done(() => onMove(to))}
+          />
           <Btn
             kind="secondary"
             title="Kostenlos stornieren (verschwindet)"
@@ -141,36 +136,27 @@ export function DayEntrySheet({
             return (
               <View key={period} style={{ gap: 8 }}>
                 <T bold>{PERIOD_LABEL[period]}</T>
-                <T small muted>
-                  Übergabe
-                </T>
-                <Row wrap>
-                  <Chip
-                    title={`Regel (${HANDOVER_LABEL[rule?.handover ?? 'station']})`}
-                    active={!values[handoverKey]}
-                    onPress={() => set({ [handoverKey]: null })}
-                  />
-                  {(['station', 'apartment', 'self'] as const).map((h) => (
-                    <Chip key={h} title={HANDOVER_LABEL[h]} active={values[handoverKey] === h} onPress={() => set({ [handoverKey]: h })} />
-                  ))}
-                </Row>
+                <Dropdown
+                  label="Übergabe"
+                  value={values[handoverKey] ?? ''}
+                  options={[
+                    { value: '', title: `Regel (${HANDOVER_LABEL[rule?.handover ?? 'station']})` },
+                    ...(['station', 'apartment', 'self'] as const).map((h) => ({ value: h, title: HANDOVER_LABEL[h] })),
+                  ]}
+                  onChange={(h) => set({ [handoverKey]: h || null })}
+                />
                 {handover === 'apartment' && dog.home_station_id && (
                   <T small muted>
                     Angefahren wird die Wohnung: {dog.address}
                   </T>
                 )}
                 {handover !== 'self' && !(handover === 'apartment' && dog.home_station_id) && (
-                  <>
-                    <T small muted>
-                      Station
-                    </T>
-                    <Row wrap>
-                      <Chip title={`Regel (${ruleStation})`} active={!values[stationKey]} onPress={() => set({ [stationKey]: null })} />
-                      {stations.map((s) => (
-                        <Chip key={s.id} title={s.label} active={values[stationKey] === s.id} onPress={() => set({ [stationKey]: s.id })} />
-                      ))}
-                    </Row>
-                  </>
+                  <Dropdown
+                    label="Station"
+                    value={values[stationKey] ?? ''}
+                    options={[{ value: '', title: `Regel (${ruleStation})` }, ...stations.map((s) => ({ value: s.id, title: s.label }))]}
+                    onChange={(id) => set({ [stationKey]: id || null })}
+                  />
                 )}
               </View>
             );

@@ -14,7 +14,7 @@ export const PRIVACY_TEXT: { title: string; body: string }[] = [
   },
   {
     title: 'Standort',
-    body: 'Während einer laufenden Fahrt wird der Standort des Fahrzeugs vom Gerät des Fahrers übertragen, auch bei gesperrtem Handy oder wenn die App im Hintergrund ist. Kunden, die zu dieser Fahrt gehören und noch nicht an der Reihe waren, sehen den Standort des Fahrzeugs und die Ankunftszeit live. Gespeichert wird nur der aktuelle Wert, nach dem Ende der Fahrt wird er gelöscht. Dein eigener Standort wird nicht erfasst.',
+    body: 'Während einer laufenden Fahrt wird der Standort des Fahrzeugs vom Gerät des Fahrers übertragen, auch bei gesperrtem Handy oder wenn die App im Hintergrund ist. Daraus wird die Ankunftszeit berechnet, die die Kunden dieser Fahrt sehen. Den Standort des Fahrzeugs sehen Kunden nicht. Gespeichert wird nur der aktuelle Wert, nach dem Ende der Fahrt wird er gelöscht. Dein eigener Standort wird nicht erfasst.',
   },
   {
     title: 'Fotos und Videos',

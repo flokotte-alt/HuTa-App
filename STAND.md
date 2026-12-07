@@ -4,6 +4,14 @@ Zuletzt aktualisiert: 01.12.2026
 
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
+Stand am 07.12.: Neue Wünsche umgesetzt (Kunden-Wochentabelle, kein Live-Standort für Kunden, größere Tagesliste
+und Woche, Datum am Album, Hinweis zum Abholen/Bringen, Farben der Website). Migration 0010 ist angewendet.
+Dropdowns ergänzt, alles als OTA für 0.4.0 verschickt (Gruppe `4bd544cc-91b5-4fca-a91a-843ad4674cf2`).
+**Noch nicht auf einem Gerät getestet.**
+Beim nächsten Build die Standort-Texte in `app.json` anpassen (dort steht noch, Kunden sehen den Standort) und
+App-Symbol/Startbild auf die neuen Farben bringen. Testkunde "Test Kunde" mit "Testhund" danach wieder löschen.
+Die Liste vom 01.12. darunter: Konto der Mitarbeiterin und Test zu zweit sind erledigt.
+
 Stand am 01.12. abends (Sitzung beendet): Zwei Updates ohne Build (OTA) für 0.4.0 sind veröffentlicht (iPhone und
 Android), zuletzt das **neue Home** (Gruppe `2bf3f4f0-8e67-48fc-877d-5725d8e1aec4`, davor
 `8dc8866f-d6b4-494a-aacf-7b771df6bccc`). Migrationen 0008 und 0009 sind angewendet. Alles committet und gepusht.
@@ -149,7 +157,7 @@ Updates ohne Build, "Standort immer", große Schrift, kleine Bildschirme, Route 
 ## Entscheidungen
 
 - Zwei Apps, null Verbindung (siehe `CLAUDE.md`).
-- 26.11.: Kunden sehen während der Fahrt den Live-Standort (ersetzt "Kein Live-Standort für Kunden").
+- 07.12.: Kunden sehen **keinen** Live-Standort mehr, nur Ankunftszeit und Treffpunkt (ersetzt die Entscheidung vom 26.11.).
 - 26.11.: Automatische Ankunftserkennung entfällt, weiter nur mit dem Knopf (ersetzt 80 Meter, 45 Sekunden).
 - Alle weiteren Entscheidungen zum neuen Konzept: `UMSETZUNG.md`, Abschnitt 7.
 - 25.11.: "Standort immer" kommt mit in den Build. CarPlay, Android Auto, Bezahlen, Social-Login, Kontakte und Kalender nicht.

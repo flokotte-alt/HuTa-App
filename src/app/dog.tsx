@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { notify, confirmDialog } from '@/lib/dialog';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Btn, Card, Chip, Divider, Field, H2, Row, Screen, Spinner, SwitchRow, T } from '@/components/ui';
+import { Btn, Card, Chip, Divider, Dropdown, Field, H2, Row, Screen, Spinner, SwitchRow, T } from '@/components/ui';
 import { geocode } from '@/lib/geo';
 import { supabase } from '@/lib/supabase';
 import { HANDOVER_LABEL, PERIOD_LABEL } from '@/lib/theme';
@@ -24,6 +24,7 @@ export default function DogScreen() {
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
+  const [handoverNote, setHandoverNote] = useState('');
   const [apartmentButton, setApartmentButton] = useState(false);
   const [buttonOn, setButtonOn] = useState({ morning: true, afternoon: true });
   const [hasKey, setHasKey] = useState(false);
@@ -63,6 +64,7 @@ export default function DogScreen() {
       setAddress(d.address ?? '');
       saved.current = { address: d.address ?? '', lat: d.home_lat, lng: d.home_lng };
       setNotes(d.notes ?? '');
+      setHandoverNote(d.handover_note ?? '');
       setApartmentButton(d.apartment_allowed);
       setButtonOn({ morning: d.apartment_morning, afternoon: d.apartment_afternoon });
       setHasKey(d.has_key);
@@ -107,6 +109,7 @@ export default function DogScreen() {
       home_lat: point.lat,
       home_lng: point.lng,
       notes: notes.trim() || null,
+      handover_note: handoverNote.trim() || null,
       apartment_allowed: apartmentButton,
       apartment_morning: buttonOn.morning,
       apartment_afternoon: buttonOn.afternoon,
@@ -152,14 +155,12 @@ export default function DogScreen() {
 
   const choices = (rule: Rule, set: (r: Rule) => void) => (
     <>
-      <T small muted>
-        Übergabe
-      </T>
-      <Row wrap>
-        {(['station', 'apartment', 'self'] as const).map((h) => (
-          <Chip key={h} title={HANDOVER_LABEL[h]} active={rule.handover === h} onPress={() => set({ ...rule, handover: h })} />
-        ))}
-      </Row>
+      <Dropdown
+        label="Übergabe"
+        value={rule.handover}
+        options={(['station', 'apartment', 'self'] as const).map((h) => ({ value: h, title: HANDOVER_LABEL[h] }))}
+        onChange={(h) => set({ ...rule, handover: h as Rule['handover'] })}
+      />
       {rule.handover === 'apartment' && (
         <T small muted>
           {address.trim() ? `Angefahren wird die Wohnadresse: ${address.trim()}` : 'Bitte unten die Wohnadresse eintragen.'}
@@ -167,19 +168,12 @@ export default function DogScreen() {
       )}
       {rule.handover === 'station' && (
         <>
-          <T small muted>
-            Abholstation
-          </T>
-          <Row wrap>
-            {stations.map((s) => (
-              <Chip
-                key={s.id}
-                title={s.label}
-                active={rule.station_id === s.id}
-                onPress={() => set({ ...rule, station_id: rule.station_id === s.id ? null : s.id })}
-              />
-            ))}
-          </Row>
+          <Dropdown
+            label="Abholstation"
+            value={rule.station_id ?? ''}
+            options={[{ value: '', title: 'Keine Station' }, ...stations.map((s) => ({ value: s.id, title: s.label }))]}
+            onChange={(id) => set({ ...rule, station_id: id || null })}
+          />
           {!rule.station_id && (
             <T small muted>
               Ohne Station erscheint der Hund nicht in der Route.
@@ -296,6 +290,13 @@ export default function DogScreen() {
         )}
       </Card>
       <Field label="Wohnadresse (nur für Dienstleister sichtbar)" value={address} onChangeText={setAddress} placeholder="Straße und Nummer, Ort" />
+      <Field
+        label="Hinweis zum Abholen und Bringen (Tagesliste und Navi)"
+        value={handoverNote}
+        onChangeText={setHandoverNote}
+        placeholder="z. B. 6. Etage, linke Tür"
+        maxLength={120}
+      />
       <Field label="Notizen (nur für Dienstleister)" value={notes} onChangeText={setNotes} multiline />
       {id && (
         <Card>

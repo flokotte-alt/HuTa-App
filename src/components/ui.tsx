@@ -1,5 +1,5 @@
 // Gemeinsame Bausteine. Alle Farben kommen aus dem Theme, die Schriftgroesse folgt der Einstellung des Handys.
-import { type ComponentProps, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -213,6 +213,68 @@ export function Chip({ title, active, onPress }: { title: string; active?: boole
     >
       <Text style={{ color: active ? colors.onPrimary : colors.text, fontSize: 15, fontWeight: '600' }}>{title}</Text>
     </Pressable>
+  );
+}
+
+// Auswahlliste zum Aufklappen. Klappt an Ort und Stelle auf, damit sie auch in Auswahlfenstern funktioniert.
+export function Dropdown({
+  label,
+  value,
+  options,
+  onChange,
+  placeholder = 'Bitte wählen',
+}: {
+  label?: string;
+  value: string;
+  options: { value: string; title: string }[];
+  onChange: (value: string) => void;
+  placeholder?: string;
+}) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const selected = options.find((o) => o.value === value);
+  return (
+    <View style={{ gap: 4 }}>
+      {label ? <Text style={{ fontSize: 14, color: colors.muted, fontWeight: '600' }}>{label}</Text> : null}
+      <View style={{ borderWidth: 1, borderColor: open ? colors.primary : colors.line, borderRadius: 10, backgroundColor: colors.field, overflow: 'hidden' }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label ? `${label}: ` : ''}${selected?.title ?? placeholder}`}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(!open)}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, paddingHorizontal: 12, opacity: pressed ? 0.6 : 1 })}
+        >
+          <Text style={{ flex: 1, fontSize: 16, color: selected ? colors.text : colors.muted }}>{selected?.title ?? placeholder}</Text>
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.primary} />
+        </Pressable>
+        {open &&
+          options.map((o) => (
+            <Pressable
+              key={o.value}
+              accessibilityRole="button"
+              accessibilityState={{ selected: o.value === value }}
+              onPress={() => {
+                setOpen(false);
+                onChange(o.value);
+              }}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                minHeight: 44,
+                paddingHorizontal: 12,
+                borderTopWidth: 1,
+                borderTopColor: colors.line,
+                backgroundColor: o.value === value ? colors.primarySoft : 'transparent',
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Text style={{ flex: 1, fontSize: 16, color: colors.text, fontWeight: o.value === value ? '700' : '400' }}>{o.title}</Text>
+              {o.value === value && <Ionicons name="checkmark" size={18} color={colors.primary} />}
+            </Pressable>
+          ))}
+      </View>
+    </View>
   );
 }
 

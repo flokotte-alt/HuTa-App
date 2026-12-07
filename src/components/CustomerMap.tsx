@@ -1,5 +1,5 @@
-// Karte im Live-Banner der Kunden: eigene Station und Fahrzeug. Die Web-Vorschau nutzt CustomerMap.web.tsx.
-import { useCallback, useEffect, useRef, useState } from 'react';
+// Karte im Banner der Kunden: nur der eigene Treffpunkt, kein Fahrzeug. Die Web-Vorschau nutzt CustomerMap.web.tsx.
+import { useRef } from 'react';
 import { View } from 'react-native';
 import { MapColorScheme, MapView, type MapViewController } from '@googlemaps/react-native-navigation-sdk';
 import { RouteSketch } from './RouteSketch';
@@ -12,29 +12,14 @@ export function CustomerMap(props: CustomerMapProps) {
   // Test-Version ohne Google-Schluessel: Skizze statt Karte
   return (
     <View style={{ height: 180, borderRadius: 10, overflow: 'hidden' }}>
-      <RouteSketch stops={[{ ...props.station, current: true }]} vehicle={props.vehicle} />
+      <RouteSketch stops={[{ ...props.station, current: true }]} vehicle={null} />
     </View>
   );
 }
 
-function GoogleCustomerMap({ station, vehicle }: CustomerMapProps) {
+function GoogleCustomerMap({ station }: CustomerMapProps) {
   const map = useRef<MapViewController | null>(null);
-  const marker = useRef<string | null>(null);
-  const [ready, setReady] = useState(false);
   const { dark } = useTheme();
-
-  const drawVehicle = useCallback(async () => {
-    if (!map.current) return;
-    if (marker.current) await map.current.removeMarker(marker.current);
-    marker.current = null;
-    if (!vehicle) return;
-    const m = await map.current.addMarker({ id: 'vehicle', position: vehicle, title: 'Fahrzeug' });
-    marker.current = m.id;
-  }, [vehicle?.lat, vehicle?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (ready) drawVehicle().catch(() => {});
-  }, [ready, drawVehicle]);
 
   return (
     <View style={{ height: 220, borderRadius: 10, overflow: 'hidden' }}>
@@ -50,7 +35,6 @@ function GoogleCustomerMap({ station, vehicle }: CustomerMapProps) {
         }}
         onMapReady={() => {
           map.current?.addMarker({ id: 'station', position: station, title: station.label }).catch(() => {});
-          setReady(true);
         }}
       />
     </View>
