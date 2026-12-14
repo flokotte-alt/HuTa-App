@@ -1,4 +1,4 @@
-// Stationen: Abholstationen sowie Start- und Zielpunkte der Fahrten
+// Stationen: Abholstationen, Zielpunkte der Fahrten und gemerkte eigene Adressen
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Badge, Btn, Card, Divider, Field, Grow, H2, IconBtn, Row, Screen, Sheet, Spinner, SwitchRow, T } from '@/components/ui';
@@ -6,7 +6,7 @@ import { notify } from '@/lib/dialog';
 import { geocode } from '@/lib/geo';
 import { supabase } from '@/lib/supabase';
 
-type Station = { id: string; label: string; address: string; lat: number; lng: number; archived: boolean; is_start: boolean; is_end: boolean };
+type Station = { id: string; label: string; address: string; lat: number; lng: number; archived: boolean; is_start: boolean; is_end: boolean; is_custom?: boolean };
 type Form = { id: string | null; label: string; address: string; lat: string; lng: string; is_start: boolean; is_end: boolean; archived: boolean };
 
 const empty: Form = { id: null, label: '', address: '', lat: '', lng: '', is_start: false, is_end: false, archived: false };
@@ -87,6 +87,7 @@ export default function Stations() {
                 {s.address}
               </T>
             </Grow>
+            {s.is_custom && <Badge text="eigene Adresse" />}
             {s.archived && <Badge text="archiviert" />}
             <IconBtn
               icon="create-outline"
@@ -94,10 +95,9 @@ export default function Stations() {
               onPress={() => setForm({ ...s, lat: String(s.lat), lng: String(s.lng) })}
             />
           </Row>
-          {!s.archived && (
+          {!s.archived && !s.is_custom && (
             <>
               <Divider />
-              <SwitchRow label="Kann Startpunkt sein" value={s.is_start} onChange={(v) => toggle(s.id, { is_start: v })} />
               <SwitchRow label="Kann Zielpunkt sein" value={s.is_end} onChange={(v) => toggle(s.id, { is_end: v })} />
             </>
           )}
@@ -119,7 +119,6 @@ export default function Stations() {
               </Grow>
             </Row>
             <H2>Verwendung</H2>
-            <SwitchRow label="Kann Startpunkt sein" value={form.is_start} onChange={(is_start) => set({ is_start })} />
             <SwitchRow label="Kann Zielpunkt sein" value={form.is_end} onChange={(is_end) => set({ is_end })} />
             {form.id && (
               <SwitchRow label="Archiviert" hint="Nicht mehr auswählbar, bleibt aber gespeichert." value={form.archived} onChange={(archived) => set({ archived })} />

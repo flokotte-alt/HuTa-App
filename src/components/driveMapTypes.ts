@@ -14,5 +14,5 @@ export type DriveMapProps = {
   target: (Pt & { id: string; label: string }) | null;
   stops: SketchStop[];
   vehicle: Pt | null;
-  onRemaining?: (seconds: number) => void;
+  onRemaining?: (seconds: number, targetId: string) => void;
 };

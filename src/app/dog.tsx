@@ -46,7 +46,7 @@ export default function DogScreen() {
   useEffect(() => {
     (async () => {
       const [s, set] = await Promise.all([
-        supabase.from('stations').select('id, label').eq('archived', false).eq('is_home', false).order('label'),
+        supabase.from('stations').select('id, label').eq('archived', false).eq('is_home', false).eq('is_custom', false).order('label'),
         supabase.from('app_settings').select('value').eq('key', 'apartment_extra_minutes').maybeSingle(),
       ]);
       setStations((s.data as Station[]) ?? []);

@@ -6,6 +6,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { AddressSheet, type Place } from '@/components/AddressSheet';
 import { DriveMap } from '@/components/DriveMap';
 import type { DriveMapHandle } from '@/components/driveMapTypes';
 import { RouteMap } from '@/components/RouteMap';
@@ -19,7 +20,7 @@ import { bestLeg, planRoute, type Leg, type RouteSource } from '@/lib/route';
 import { supabase } from '@/lib/supabase';
 import { PERIOD_LABEL, useTheme } from '@/lib/theme';
 import { startTracking, stopTracking, stopTrackingFor } from '@/lib/tracking';
-import { apartmentExtra, type Pt } from '@/lib/trip';
+import { apartmentExtra, distKm, type Pt } from '@/lib/trip';
 import { arriveStop, isConfirmed, loadStops, recomputeEtas, type RunStop, type Trip } from '@/lib/tripOps';
 
 type Direction = 'morning' | 'afternoon';
@@ -35,9 +36,25 @@ type Cand = {
   apartment_minutes: number;
 };
 type PlanStop = Pt & { station_id: string; label: string; dogs: Cand[]; extra: number };
-type Point = Pt & { id: string; label: string; is_start: boolean; is_end: boolean };
+type Point = Place & { is_end: boolean; is_custom: boolean };
 
-const HERE = 'here';
+const NEW_ADDRESS = 'new';
+
+async function currentPosition(): Promise<Pt | null> {
+  try {
+    const perm = await Location.requestForegroundPermissionsAsync();
+    if (perm.status !== 'granted') return null;
+    const p = await Location.getCurrentPositionAsync({});
+    return { lat: p.coords.latitude, lng: p.coords.longitude };
+  } catch {
+    return null;
+  }
+}
+
+async function loadPlaces() {
+  const { data } = await supabase.from('stations').select('id, label, address, lat, lng, is_end, is_custom').eq('archived', false).eq('is_home', false).order('label');
+  return (data as Point[]) ?? [];
+}
 
 export default function TripScreen() {
   const params = useLocalSearchParams<{ direction?: string; day?: string }>();
@@ -109,9 +126,13 @@ export default function TripScreen() {
 function Planning({ day, direction, isToday, onStarted }: { day: string; direction: Direction; isToday: boolean; onStarted: () => Promise<void> }) {
   const [points, setPoints] = useState<Point[]>([]);
   const [candidates, setCandidates] = useState<Cand[] | null>(null);
-  const [startId, setStartId] = useState<string | null>(null);
   const [endId, setEndId] = useState<string | null>(null);
+  // Start ist immer der aktuelle Standort
   const [here, setHere] = useState<Pt | null>(null);
+  const [noLocation, setNoLocation] = useState(false);
+  // Zusaetzliche Punkte ohne Hunde
+  const [extras, setExtras] = useState<Place[]>([]);
+  const [adding, setAdding] = useState<'end' | 'stop' | null>(null);
   const [plan, setPlan] = useState<PlanStop[]>([]);
   const [etas, setEtas] = useState<Date[]>([]);
   const [source, setSource] = useState<RouteSource>('estimate');
@@ -126,16 +147,13 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
   const request = useRef(0);
 
   const load = useCallback(async () => {
-    const [c, s] = await Promise.all([
-      supabase.rpc('trip_candidates', { p_day: day, p_direction: direction }),
-      supabase.from('stations').select('id, label, lat, lng, is_start, is_end').eq('archived', false).order('label'),
-    ]);
+    const [c, s] = await Promise.all([supabase.rpc('trip_candidates', { p_day: day, p_direction: direction }), loadPlaces()]);
     if (c.error) return notify('Fehler', c.error.message);
     setCandidates((prev) => {
       const next = (c.data as Cand[]) ?? [];
       return prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
     });
-    setPoints((s.data as Point[]) ?? []);
+    setPoints(s);
   }, [day, direction]);
 
   useFocusEffect(
@@ -144,10 +162,18 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
     }, [load]),
   );
 
-  const point = (id: string | null): (Pt & { label: string }) | null =>
-    id === HERE ? (here ? { ...here, label: 'Aktueller Standort' } : null) : (points.find((p) => p.id === id) ?? null);
-  const start = point(startId);
-  const end = point(endId);
+  const locate = useCallback(async () => {
+    setNoLocation(false);
+    const p = await currentPosition();
+    if (p) setHere(p);
+    else setNoLocation(true);
+  }, []);
+  useEffect(() => {
+    locate();
+  }, [locate]);
+
+  const start = here ? { ...here, label: 'Aktueller Standort' } : null;
+  const end = points.find((p) => p.id === endId) ?? null;
 
   // Stationen mit ihren Hunden. Selbstabholer und Hunde ohne Station sind nicht in der Route.
   const group = useCallback((): PlanStop[] => {
@@ -159,8 +185,11 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
       stop.extra = apartmentExtra(stop.dogs);
       by.set(c.station_id, stop);
     }
+    for (const e of extras) {
+      if (!by.has(e.id)) by.set(e.id, { station_id: e.id, label: e.label, lat: e.lat, lng: e.lng, dogs: [], extra: 0 });
+    }
     return [...by.values()];
-  }, [candidates]);
+  }, [candidates, extras]);
 
   const calculate = useCallback(async (list: PlanStop[], from: Pt, to: Pt, optimize: boolean) => {
     const me = ++request.current;
@@ -184,12 +213,12 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startKey, endKey, group, calculate]);
 
-  async function chooseHere() {
-    const perm = await Location.requestForegroundPermissionsAsync();
-    if (perm.status !== 'granted') return notify('Standort aus', 'Bitte den Standort erlauben oder einen gespeicherten Startpunkt wählen.');
-    const p = await Location.getCurrentPositionAsync({});
-    setHere({ lat: p.coords.latitude, lng: p.coords.longitude });
-    setStartId(HERE);
+  async function picked(place: Place) {
+    const target = adding;
+    setAdding(null);
+    setPoints(await loadPlaces());
+    if (target === 'end') setEndId(place.id);
+    else setExtras((list) => (list.some((e) => e.id === place.id) ? list : [...list, place]));
   }
 
   function move(i: number, dir: -1 | 1) {
@@ -206,15 +235,16 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
   async function startTrip() {
     if (!start || !end) return;
     setBusy(true);
-    // Zeiten ab jetzt rechnen, die Reihenfolge bleibt wie angezeigt
-    const fresh = await planRoute(start, end, plan, false);
+    // Zeiten ab jetzt und ab dem jetzigen Standort rechnen, die Reihenfolge bleibt wie angezeigt
+    const from = (await currentPosition()) ?? start;
+    const fresh = await planRoute(from, end, plan, false);
     const { error } = await supabase.rpc('start_trip', {
       p_day: day,
       p_direction: direction,
       p_test: test,
       p_start_label: start.label,
-      p_start_lat: start.lat,
-      p_start_lng: start.lng,
+      p_start_lat: from.lat,
+      p_start_lng: from.lng,
       p_end_label: end.label,
       p_end_lat: end.lat,
       p_end_lng: end.lng,
@@ -232,8 +262,7 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
   if (candidates === null) return <Spinner />;
   const self = candidates.filter((c) => c.handover === 'self').map((c) => c.dog_name);
   const noStation = candidates.filter((c) => c.handover !== 'self' && !c.station_id).map((c) => c.dog_name);
-  const starts = points.filter((p) => p.is_start);
-  const ends = points.filter((p) => p.is_end);
+  const ends = points.filter((p) => p.is_end || p.is_custom);
 
   // Die Karte steht fest ueber der Liste, damit Schieben und Zoomen nicht die Seite scrollt
   return (
@@ -252,18 +281,23 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
         </>
       )}
     <Screen>
-      <Dropdown
-        label="Start"
-        value={startId ?? ''}
-        options={[...starts.map((p) => ({ value: p.id, title: p.label })), { value: HERE, title: 'Aktueller Standort' }]}
-        onChange={(id) => (id === HERE ? chooseHere() : setStartId(id))}
-      />
-      <Dropdown label="Ziel" value={endId ?? ''} options={ends.map((p) => ({ value: p.id, title: p.label }))} onChange={setEndId} />
-      {(starts.length === 0 || ends.length === 0) && (
-        <T muted>Markiere in den Einstellungen unter Stationen mindestens einen Startpunkt und einen Zielpunkt.</T>
+      <T small muted>
+        Start: {here ? 'aktueller Standort' : noLocation ? 'Standort nicht gefunden' : 'Standort wird gesucht.'}
+      </T>
+      {noLocation && (
+        <>
+          <T>Bitte den Standort für die App erlauben.</T>
+          <Btn kind="secondary" title="Standort erneut suchen" icon="locate" onPress={locate} />
+        </>
       )}
+      <Dropdown
+        label="Ziel"
+        value={endId ?? ''}
+        options={[...ends.map((p) => ({ value: p.id, title: p.label })), { value: NEW_ADDRESS, title: 'Eigene Adresse eingeben' }]}
+        onChange={(id) => (id === NEW_ADDRESS ? setAdding('end') : setEndId(id))}
+      />
 
-      {(!start || !end) && <T muted>Wähle Start und Ziel, dann wird die Route vorgeschlagen.</T>}
+      {!end && <T muted>Wähle das Ziel, dann wird die Route vorgeschlagen.</T>}
       {start && end && (
         <>
           <H2>{manual ? 'Reihenfolge (von Hand)' : 'Vorgeschlagene Route'}</H2>
@@ -283,7 +317,7 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
                     {i + 1}. {s.label}
                   </T>
                   <T small muted>
-                    {s.dogs.map((d) => `${d.dog_name}${d.handover === 'apartment' ? ' (Wohnung)' : ''}`).join(', ')}
+                    {s.dogs.length ? s.dogs.map((d) => `${d.dog_name}${d.handover === 'apartment' ? ' (Wohnung)' : ''}`).join(', ') : 'Extra-Stopp'}
                   </T>
                   {etas[i] && !calculating && (
                     <T small muted>
@@ -292,6 +326,9 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
                     </T>
                   )}
                 </Grow>
+                {s.dogs.length === 0 && (
+                  <IconBtn icon="trash-outline" label={`${s.label} entfernen`} onPress={() => setExtras(extras.filter((e) => e.id !== s.station_id))} />
+                )}
                 <IconBtn icon="arrow-up" label={`${s.label} nach oben`} onPress={() => move(i, -1)} disabled={i === 0} />
                 <IconBtn icon="arrow-down" label={`${s.label} nach unten`} onPress={() => move(i, 1)} disabled={i === plan.length - 1} />
               </Row>
@@ -309,6 +346,7 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
           )}
         </>
       )}
+      <Btn kind="secondary" title="Eigene Adresse als Stopp" icon="add" onPress={() => setAdding('stop')} />
       {self.length > 0 && (
         <T small muted>
           Selbstabholung, nicht in der Route: {self.join(', ')}
@@ -331,6 +369,13 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
         </T>
       )}
     </Screen>
+      <AddressSheet
+        visible={adding !== null}
+        title={adding === 'end' ? 'Eigenes Ziel' : 'Extra-Stopp'}
+        saved={points.filter((p) => p.is_custom)}
+        onClose={() => setAdding(null)}
+        onPick={picked}
+      />
     </View>
   );
 }
@@ -350,9 +395,13 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
   const [notice, setNotice] = useState('');
   const [offer, setOffer] = useState<Offer | null>(null);
   const [locationHint, setLocationHint] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [places, setPlaces] = useState<Point[]>([]);
   const lastShift = useRef(0);
 
   const current = stops.find((s) => !s.arrived_at) ?? null;
+  // Sind alle Stopps erledigt, fuehrt die Navigation noch zum Ziel
+  const goal = trip.end_lat != null ? { id: 'end', lat: trip.end_lat, lng: trip.end_lng!, label: trip.end_label ?? 'Ziel' } : null;
   const currentRef = useRef(current);
   currentRef.current = current;
   const vehicleRef = useRef(vehicle);
@@ -392,9 +441,17 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
   }, []);
 
   // Ankunftszeit der naechsten Station weitergeben, wenn sie sich um mindestens eine Minute aendert
-  const publishEta = useCallback(async (seconds: number) => {
+  const publishEta = useCallback(async (seconds: number, targetId?: string) => {
     const stop = currentRef.current;
     if (!stop) return;
+    // Nach "Naechster Stopp" meldet die Navigation kurz noch die Restzeit zum alten Ziel (etwa 0):
+    // nur Zeiten zum aktuellen Stopp annehmen, und nichts, was fuer die Entfernung unmoeglich ist
+    if (targetId && targetId.split(':')[0] !== stop.id) return;
+    const from = vehicleRef.current;
+    if (from && stop.stations) {
+      const km = distKm(from, stop.stations);
+      if (km > 0.3 && seconds < (km / 120) * 3600) return;
+    }
     const eta = Date.now() + seconds * 1000;
     if (Math.abs(eta - new Date(stop.eta).getTime()) < 60_000 || Date.now() - lastShift.current < 20_000) return;
     lastShift.current = Date.now();
@@ -499,7 +556,43 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
     const { error } = await supabase.rpc('finish_trip', { p_trip: trip.id });
     if (error) return notify('Fehler', error.message);
     await stopTracking();
+    if (trip.is_test) notify('Testfahrt beendet', 'Die Kunden haben nichts davon mitbekommen.');
     await reload();
+  }
+
+  // Zeiten neu rechnen, nachdem sich die offenen Stopps geaendert haben
+  async function replan() {
+    await reload();
+    const from = vehicleRef.current;
+    if (from) await recomputeEtas(trip.id, from).then(reload).catch(() => {});
+  }
+
+  async function back() {
+    setBusy(true);
+    const { error } = await supabase.rpc('undo_arrive', { p_trip: trip.id });
+    if (error) notify('Das hat nicht geklappt', error.message);
+    else await replan();
+    setBusy(false);
+  }
+
+  async function openAdd() {
+    setMenu(false);
+    setPlaces(await loadPlaces());
+    // Erst das eine Fenster schliessen, dann das naechste oeffnen (sonst haengt iOS)
+    setTimeout(() => setAdding(true), 400);
+  }
+
+  async function addStop(place: Place, nextUp: boolean) {
+    setAdding(false);
+    const { error } = await supabase.rpc('add_trip_stop', { p_trip: trip.id, p_station: place.id, p_next: nextUp });
+    if (error) return notify('Das hat nicht geklappt', error.message);
+    await replan();
+  }
+
+  async function removeStop(id: string) {
+    const { error } = await supabase.from('trip_stops').delete().eq('id', id);
+    if (error) return notify('Das hat nicht geklappt', error.message);
+    await replan();
   }
 
   const dogs = current?.trip_dogs ?? [];
@@ -507,7 +600,8 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
   const apartment = dogs.filter((d) => d.handover === 'apartment').length;
   const last = !!current && stops.filter((s) => !s.arrived_at).length === 1;
   // Mit dem Ort in der Kennung fuehrt die Navigation neu, wenn aus der Station die Wohnung wird
-  const target = current?.stations ? { id: `${current.id}:${current.stations.lat},${current.stations.lng}`, ...current.stations } : null;
+  const target = current?.stations ? { id: `${current.id}:${current.stations.lat},${current.stations.lng}`, ...current.stations } : current ? null : goal;
+  const arrivedBefore = stops.some((s) => s.arrived_at);
   const sketch = stops.map((s, i) => ({
     lat: s.stations?.lat ?? 0,
     lng: s.stations?.lng ?? 0,
@@ -516,6 +610,7 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
     done: !!s.arrived_at,
     current: s.id === current?.id,
   }));
+  if (goal) sketch.push({ lat: goal.lat, lng: goal.lng, label: `Ziel: ${goal.label}`, number: sketch.length + 1, done: false, current: !current });
 
   return (
     <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg, flexDirection: wide ? 'row' : 'column' }}>
@@ -551,7 +646,7 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
               <Grow>
                 <H2>{current.stations?.label}</H2>
                 <T bold>
-                  {dogs.length} {dogs.length === 1 ? 'Hund' : 'Hunde'}, {confirmed} bestätigt
+                  {dogs.length ? `${dogs.length} ${dogs.length === 1 ? 'Hund' : 'Hunde'}, ${confirmed} bestätigt` : 'Extra-Stopp'}
                   {apartment ? `, ${apartment} in die Wohnung` : ''}
                 </T>
                 <T small muted>
@@ -567,21 +662,35 @@ function Drive({ trip, stops, reload }: { trip: Trip; stops: RunStop[]; reload: 
               </View>
               <IconBtn icon="menu" label="Alle Stopps und Fahrt beenden" onPress={() => setMenu(true)} />
             </Row>
-            <Btn big title={last ? 'Übergeben, Fahrt beenden' : 'Nächster Stopp'} icon="checkmark" onPress={next} busy={busy} />
+            <Btn big title={last ? (goal ? 'Weiter zum Ziel' : 'Übergeben, Fahrt beenden') : 'Nächster Stopp'} icon="checkmark" onPress={next} busy={busy} />
           </>
         ) : (
-          <Btn big title="Fahrt beenden" onPress={end} />
+          <>
+            <Row>
+              <Grow>
+                <T small muted>
+                  Alle Stopps erledigt, weiter zum Ziel
+                </T>
+                <H2>{goal?.label ?? 'Ziel'}</H2>
+              </Grow>
+              <IconBtn icon="menu" label="Alle Stopps und Fahrt beenden" onPress={() => setMenu(true)} />
+            </Row>
+            <Btn big title="Angekommen, Fahrt beenden" icon="flag" onPress={end} />
+          </>
         )}
+        {arrivedBefore && <Btn kind="ghost" title="Zurück zum letzten Stopp" icon="arrow-undo" onPress={back} disabled={busy} />}
       </View>
 
       <Sheet visible={menu} onClose={() => setMenu(false)} title="Alle Stopps">
-        <StopList stops={stops} />
+        <StopList stops={stops} onRemove={removeStop} />
+        <Btn kind="secondary" title="Eigene Adresse einfügen" icon="add" onPress={openAdd} />
         <Btn
           kind="danger"
           title="Fahrt abbrechen"
           onPress={() => confirmDialog('Fahrt beenden?', 'Der Countdown bei den Kunden verschwindet.', 'Beenden', end, true)}
         />
       </Sheet>
+      <AddressSheet visible={adding} title="Extra-Stopp" askNext saved={places.filter((p) => p.is_custom)} onClose={() => setAdding(false)} onPick={addStop} />
     </SafeAreaView>
   );
 }
@@ -601,7 +710,7 @@ function HandoverNotes({ dogs }: { dogs: RunStop['trip_dogs'] }) {
   );
 }
 
-function StopList({ stops }: { stops: RunStop[] }) {
+function StopList({ stops, onRemove }: { stops: RunStop[]; onRemove?: (id: string) => void }) {
   return (
     <>
       {stops.map((s, i) => (
@@ -612,13 +721,18 @@ function StopList({ stops }: { stops: RunStop[] }) {
                 {i + 1}. {s.stations?.label}
               </T>
               <T small muted>
-                {s.trip_dogs.map((d) => `${d.dogs?.name}${d.handover === 'apartment' ? ' (Wohnung)' : d.thumb_at ? ' (bestätigt)' : ''}`).join(', ')}
+                {s.trip_dogs.length
+                  ? s.trip_dogs.map((d) => `${d.dogs?.name}${d.handover === 'apartment' ? ' (Wohnung)' : d.thumb_at ? ' (bestätigt)' : ''}`).join(', ')
+                  : 'Extra-Stopp'}
               </T>
               <HandoverNotes dogs={s.trip_dogs} />
             </Grow>
             <T small muted>
               {s.arrived_at ? `erledigt ${timeLabel(s.arrived_at)}` : `gegen ${timeLabel(s.eta)}`}
             </T>
+            {onRemove && !s.arrived_at && s.trip_dogs.length === 0 && (
+              <IconBtn icon="trash-outline" label={`${s.stations?.label} entfernen`} onPress={() => onRemove(s.id)} />
+            )}
           </Row>
         </Card>
       ))}

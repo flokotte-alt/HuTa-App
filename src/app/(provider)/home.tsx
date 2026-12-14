@@ -128,7 +128,7 @@ export default function ProviderHome() {
       supabase.from('dogs').select('id, name, customer_id, address, home_station_id, handover_note').eq('active', true).order('name'),
       supabase.from('dog_rules').select('dog_id, period, handover, station_id'),
       supabase.from('dog_day_rules').select('dog_id, weekday, period, handover, station_id'),
-      supabase.from('stations').select('id, label').eq('archived', false).eq('is_home', false).order('label'),
+      supabase.from('stations').select('id, label').eq('archived', false).eq('is_home', false).eq('is_custom', false).order('label'),
       supabase.from('vacations').select('customer_id, date_from, date_to').lte('date_from', friday).gte('date_to', monday),
       supabase.from('closures').select('date_from, date_to, note').lte('date_from', horizon).gte('date_to', monday).order('date_from'),
       supabase.from('week_entries').select('day').eq('published', false),

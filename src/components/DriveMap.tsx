@@ -65,6 +65,7 @@ function Guidance({ ref, target, stops, vehicle, onRemaining }: DriveMapProps) {
   const remaining = useRef(onRemaining);
   remaining.current = onRemaining;
   const guiding = useRef(false);
+  const guidedId = useRef('');
 
   useImperativeHandle(
     ref,
@@ -110,7 +111,9 @@ function Guidance({ ref, target, stops, vehicle, onRemaining }: DriveMapProps) {
         vibrationEnabled: false,
         bluetoothAudioEnabled: false,
       });
-      setOnRemainingTimeOrDistanceChanged((t) => remaining.current?.(t.seconds));
+      setOnRemainingTimeOrDistanceChanged((t) => {
+        if (guiding.current) remaining.current?.(t.seconds, guidedId.current);
+      });
       navigationController.startUpdatingLocation();
       if (Platform.OS === 'ios') navigationController.setBackgroundLocationUpdatesEnabled(true);
       if (alive) setReady(true);
@@ -137,6 +140,13 @@ function Guidance({ ref, target, stops, vehicle, onRemaining }: DriveMapProps) {
     const me = ++run.current;
     guiding.current = false;
     (async () => {
+      // Die alte Fuehrung ganz beenden, damit keine Werte zum vorigen Ziel nachkommen
+      try {
+        await navigationController.stopGuidance();
+        await navigationController.clearDestinations();
+      } catch {
+        /* dann lief noch keine Fuehrung */
+      }
       // Die Route geht erst, wenn die Navigation den Standort kennt
       for (let i = 0; i < 20 && me === run.current; i++) {
         const status = await navigationController.setDestinations(
@@ -146,6 +156,7 @@ function Guidance({ ref, target, stops, vehicle, onRemaining }: DriveMapProps) {
         if (me !== run.current) return;
         if (status === RouteStatus.OK) {
           await navigationController.startGuidance();
+          guidedId.current = target.id;
           guiding.current = true;
           return;
         }
