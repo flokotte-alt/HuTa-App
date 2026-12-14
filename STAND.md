@@ -5,7 +5,7 @@ Zuletzt aktualisiert: 14.12.2026
 Nachtrag 14.12.: Start ist immer der aktuelle Standort; eigene Adressen als Ziel oder Extra-Stopp (auch unterwegs, werden
 gemerkt, `stations.is_custom`); "Zurück zum letzten Stopp"; Navigation führt nach dem letzten Hund zum Ziel, dort
 "Angekommen, Fahrt beenden"; Fehler behoben, bei dem nach "Nächster Stopp" die Ankunftszeit auf "jetzt" sprang.
-Migration 0015 angewendet, Test-Urlaub von Sugar gelöscht. **Auf keinem Handy getestet: zuerst eine Testfahrt.**
+Migration 0015 angewendet, Test-Urlaub von Sugar gelöscht. Als OTA verschickt (Gruppe `6bd085eb-0300-400a-be90-34025b7b319a`). **Auf keinem Handy getestet: zuerst eine Testfahrt.**
 
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
