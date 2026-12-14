@@ -7,6 +7,15 @@ gemerkt, `stations.is_custom`); "Zurück zum letzten Stopp"; Navigation führt n
 "Angekommen, Fahrt beenden"; Fehler behoben, bei dem nach "Nächster Stopp" die Ankunftszeit auf "jetzt" sprang.
 Migration 0015 angewendet, Test-Urlaub von Sugar gelöscht. Als OTA verschickt (Gruppe `6bd085eb-0300-400a-be90-34025b7b319a`). **Auf keinem Handy getestet: zuerst eine Testfahrt.**
 
+Nachtrag 14.12. (2): Kundenansicht neu (diese und kommende Woche untereinander, eigener Hund oben und grün, "Zuletzt
+aktualisiert", Holen und Bringen kompakt; Migration 0016 angewendet). Nur in der Web-Vorschau mit erfundenen Daten
+geprüft. Urlaub: Kunden sehen kein U, der Hund bleibt stehen, bis er ausgetragen und veröffentlicht ist.
+**Zum Testen umgestellt, wieder zurückstellen:** `info@dogworker-dresden.de` hat gerade die Rolle "customer" und ist mit
+"Test Kunde" verknüpft (zurück: `profiles.role = 'provider'`, `customers.user_id = null`). "Testhund" steht bis 25.12.
+veröffentlicht als Selbstabholung in der Woche (diese `week_entries` danach löschen).
+
+Nachtrag 14.12. (3): In der Routenplanung lassen sich Stopps und einzelne Hunde nur für diese Fahrt entfernen. Noch nicht getestet.
+
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
 Sitzungsende 07.12.: Alles committet und gepusht, alle App-Änderungen als OTA für 0.4.0 verschickt.

@@ -10,7 +10,7 @@ import { AddressSheet, type Place } from '@/components/AddressSheet';
 import { DriveMap } from '@/components/DriveMap';
 import type { DriveMapHandle } from '@/components/driveMapTypes';
 import { RouteMap } from '@/components/RouteMap';
-import { Btn, Card, Dropdown, Grow, H2, IconBtn, Row, Screen, Sheet, Spinner, SwitchRow, T } from '@/components/ui';
+import { Btn, Card, Chip, Dropdown, Grow, H2, IconBtn, Row, Screen, Sheet, Spinner, SwitchRow, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { confirmDialog, notify } from '@/lib/dialog';
 import { dayLabel, iso, parseIso, timeLabel } from '@/lib/dates';
@@ -133,6 +133,10 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
   // Zusaetzliche Punkte ohne Hunde
   const [extras, setExtras] = useState<Place[]>([]);
   const [adding, setAdding] = useState<'end' | 'stop' | null>(null);
+  // Nur fuer diese Fahrt herausgenommene Hunde (Wochenplan und Regeln bleiben unveraendert)
+  const [skipped, setSkipped] = useState<string[]>([]);
+  // Von Hand gewaehlte Reihenfolge, bleibt beim Entfernen und Hinzufuegen erhalten
+  const order = useRef<string[] | null>(null);
   const [plan, setPlan] = useState<PlanStop[]>([]);
   const [etas, setEtas] = useState<Date[]>([]);
   const [source, setSource] = useState<RouteSource>('estimate');
@@ -179,7 +183,7 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
   const group = useCallback((): PlanStop[] => {
     const by = new Map<string, PlanStop>();
     for (const c of candidates ?? []) {
-      if (c.handover === 'self' || !c.station_id || c.lat == null || c.lng == null) continue;
+      if (c.handover === 'self' || !c.station_id || c.lat == null || c.lng == null || skipped.includes(c.dog_id)) continue;
       const stop = by.get(c.station_id) ?? { station_id: c.station_id, label: c.station_label ?? '', lat: c.lat, lng: c.lng, dogs: [], extra: 0 };
       stop.dogs.push(c);
       stop.extra = apartmentExtra(stop.dogs);
@@ -189,7 +193,7 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
       if (!by.has(e.id)) by.set(e.id, { station_id: e.id, label: e.label, lat: e.lat, lng: e.lng, dogs: [], extra: 0 });
     }
     return [...by.values()];
-  }, [candidates, extras]);
+  }, [candidates, extras, skipped]);
 
   const calculate = useCallback(async (list: PlanStop[], from: Pt, to: Pt, optimize: boolean) => {
     const me = ++request.current;
@@ -208,8 +212,11 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
   const endKey = end ? `${end.lat},${end.lng}` : '';
   useEffect(() => {
     if (!start || !end || candidates === null) return;
-    setManual(false);
-    calculate(group(), start, end, true);
+    const kept = order.current;
+    const list = group();
+    const at = (id: string) => (kept!.includes(id) ? kept!.indexOf(id) : kept!.length);
+    if (kept) list.sort((a, b) => at(a.station_id) - at(b.station_id));
+    calculate(list, start, end, !kept);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startKey, endKey, group, calculate]);
 
@@ -229,7 +236,13 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
     setPlan(list);
     setLine(null);
     setManual(true);
+    order.current = list.map((s) => s.station_id);
     calculate(list, start, end, false);
+  }
+
+  function remove(stop: PlanStop) {
+    if (stop.dogs.length === 0) setExtras(extras.filter((e) => e.id !== stop.station_id));
+    else setSkipped([...skipped, ...stop.dogs.map((d) => d.dog_id)]);
   }
 
   async function startTrip() {
@@ -263,6 +276,7 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
   const self = candidates.filter((c) => c.handover === 'self').map((c) => c.dog_name);
   const noStation = candidates.filter((c) => c.handover !== 'self' && !c.station_id).map((c) => c.dog_name);
   const ends = points.filter((p) => p.is_end || p.is_custom);
+  const left = candidates.filter((c) => skipped.includes(c.dog_id));
 
   // Die Karte steht fest ueber der Liste, damit Schieben und Zoomen nicht die Seite scrollt
   return (
@@ -308,7 +322,7 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
                 ? 'Berechnet mit aktuellen Verkehrsdaten.'
                 : 'Näherung ohne Verkehrsdaten (Reihenfolge nach Entfernung, Zeiten geschätzt).'}
           </T>
-          {plan.length === 0 && !calculating && <T muted>Für diese Fahrt ist kein Hund an einer Station eingetragen.</T>}
+          {plan.length === 0 && !calculating && <T muted>Für diese Fahrt gibt es keinen Stopp.</T>}
           {plan.map((s, i) => (
             <Card key={s.station_id}>
               <Row>
@@ -326,12 +340,17 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
                     </T>
                   )}
                 </Grow>
-                {s.dogs.length === 0 && (
-                  <IconBtn icon="trash-outline" label={`${s.label} entfernen`} onPress={() => setExtras(extras.filter((e) => e.id !== s.station_id))} />
-                )}
+                <IconBtn icon="trash-outline" label={`${s.label} aus dieser Fahrt entfernen`} onPress={() => remove(s)} />
                 <IconBtn icon="arrow-up" label={`${s.label} nach oben`} onPress={() => move(i, -1)} disabled={i === 0} />
                 <IconBtn icon="arrow-down" label={`${s.label} nach unten`} onPress={() => move(i, 1)} disabled={i === plan.length - 1} />
               </Row>
+              {s.dogs.length > 1 && (
+                <Row wrap>
+                  {s.dogs.map((d) => (
+                    <Chip key={d.dog_id} title={`${d.dog_name}  ✕`} onPress={() => setSkipped([...skipped, d.dog_id])} />
+                  ))}
+                </Row>
+              )}
             </Card>
           ))}
           {manual && (
@@ -340,11 +359,25 @@ function Planning({ day, direction, isToday, onStarted }: { day: string; directi
               title="Beste Reihenfolge neu vorschlagen"
               onPress={() => {
                 setManual(false);
+                order.current = null;
                 calculate(group(), start, end, true);
               }}
             />
           )}
         </>
+      )}
+      {left.length > 0 && (
+        <Card>
+          <T bold>Heute nicht angefahren</T>
+          <T small muted>
+            Nur für diese Fahrt. Antippen nimmt den Hund wieder auf.
+          </T>
+          <Row wrap>
+            {left.map((c) => (
+              <Chip key={c.dog_id} title={`${c.dog_name}  +`} onPress={() => setSkipped(skipped.filter((id) => id !== c.dog_id))} />
+            ))}
+          </Row>
+        </Card>
       )}
       <Btn kind="secondary" title="Eigene Adresse als Stopp" icon="add" onPress={() => setAdding('stop')} />
       {self.length > 0 && (
