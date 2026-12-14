@@ -63,7 +63,8 @@ export default function CustomerHome() {
     const mondays = [0, 7].map((n) => iso(addDays(currentWeekMonday(), n)));
     const [t, c, d, u, ...w] = await Promise.all([
       supabase.rpc('my_trip_status'),
-      supabase.from('closures').select('*').gte('date_to', iso(new Date())).lte('date_from', iso(addDays(new Date(), 28))).order('date_from'),
+      // ab Wochenanfang, damit auch schon vergangene Tage der Woche als "zu" erscheinen
+      supabase.from('closures').select('*').gte('date_to', mondays[0]).lte('date_from', iso(addDays(new Date(), 28))).order('date_from'),
       supabase.rpc('my_dogs'),
       supabase.from('app_settings').select('value').eq('key', 'published_at').maybeSingle(),
       ...mondays.map((p_monday) =>
@@ -91,7 +92,7 @@ export default function CustomerHome() {
         <LiveBanner key={rows[0].stop_id} rows={rows} reload={load} />
       ))}
 
-      {closures.map((c) => (
+      {closures.filter((c) => c.date_to >= iso(new Date())).map((c) => (
         <ClosureNotice key={c.id} closure={c} />
       ))}
 

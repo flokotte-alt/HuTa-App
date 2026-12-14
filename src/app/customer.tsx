@@ -80,7 +80,10 @@ export default function CustomerScreen() {
       const { error } = await supabase.from('customers').update(values).eq('id', id);
       if (error) throw error;
       await load();
-      notify('Gespeichert');
+      if (!mail && loaded && !isPlaceholderEmail(loaded.email)) {
+        setEmail(loaded.email);
+        notify('Gespeichert', 'Die E-Mail-Adresse bleibt bestehen. Sie lässt sich ändern, aber nicht leeren.');
+      } else notify('Gespeichert');
     } catch (e) {
       const message = e instanceof Error ? e.message : ((e as { message?: string }).message ?? 'Unbekannter Fehler');
       notify('Speichern nicht möglich', message.includes('duplicate') ? 'Diese E-Mail-Adresse ist schon vergeben.' : message);

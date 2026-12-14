@@ -139,6 +139,7 @@ function Guidance({ ref, target, stops, vehicle, onRemaining }: DriveMapProps) {
     if (!ready || !target) return;
     const me = ++run.current;
     guiding.current = false;
+    setError('');
     (async () => {
       // Die alte Fuehrung ganz beenden, damit keine Werte zum vorigen Ziel nachkommen
       try {

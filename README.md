@@ -13,7 +13,7 @@ Supabase-Projekt, eigene App-Kennung (`de.dogworker.huta`).
 - Kunden: Stammdaten, "Kunde seit", Zugang mit Einmalpasswort, Vertragsdateien, Hunde mit festen Regeln,
   Schlüssel und Wohnungs-Puffer.
 - Album: Fotos und Videos hochladen und löschen.
-- Einstellungen: Urlaubsübersicht, Schließzeiten, Stationen (Start und Ziel), Standardwerte, Dunkelmodus, Konto.
+- Einstellungen: Urlaubsübersicht, Schließzeiten, Stationen (Abholstationen und Ziele), Standardwerte, Dunkelmodus, Konto.
 - Fahrt: Route vorschlagen (mit Verkehrsdaten, sobald der Google-Schlüssel eingetragen ist, sonst Näherung),
   Reihenfolge anpassen, Navigation ohne Ansagen im selben Bildschirm, Strecke wird laufend geprüft,
   großer Knopf für den nächsten Stopp. Zoombare Karte in der Planung, "Testfahrt" ohne Nachrichten an Kunden,

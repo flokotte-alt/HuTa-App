@@ -1,12 +1,17 @@
-// Updates ohne neuen Build: beim Start und beim Zurueckkehren in die App laden und sofort anwenden.
-// Waehrend einer laufenden Fahrt wird nie neu gestartet.
-import { useCallback, useEffect } from 'react';
+// Updates ohne neuen Build: beim Start und beim Zurueckkehren in die App laden. Angewendet wird nur direkt beim
+// Oeffnen oder nach laengerer Pause, damit niemand mitten beim Tippen neu gestartet wird (sonst beim naechsten
+// Start). Waehrend einer laufenden Fahrt wird nie neu gestartet.
+import { useCallback, useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
 import { ACTIVE_KEY } from './tracking';
 
 const enabled = !__DEV__ && Platform.OS !== 'web' && Updates.isEnabled;
+// So lange nach dem Oeffnen darf ein Update sofort angewendet werden
+const FRESH_MS = 10_000;
+// So lange muss die App weg gewesen sein, damit ein Neustart nichts Angefangenes verwirft
+const PAUSE_MS = 10 * 60_000;
 
 export function useAutoUpdates() {
   const { isUpdatePending } = Updates.useUpdates();
@@ -16,8 +21,13 @@ export function useAutoUpdates() {
     await Updates.reloadAsync();
   }, []);
 
+  const pending = useRef(isUpdatePending);
+  pending.current = isUpdatePending;
+  const openedAt = useRef(Date.now());
+  const leftAt = useRef<number | null>(null);
+
   useEffect(() => {
-    if (enabled && isUpdatePending) reloadIfIdle().catch(() => {});
+    if (enabled && isUpdatePending && Date.now() - openedAt.current < FRESH_MS) reloadIfIdle().catch(() => {});
   }, [isUpdatePending, reloadIfIdle]);
 
   useEffect(() => {
@@ -32,8 +42,17 @@ export function useAutoUpdates() {
     };
     check();
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') check();
+      if (state === 'background') leftAt.current = Date.now();
+      if (state !== 'active') return;
+      const away = leftAt.current === null ? 0 : Date.now() - leftAt.current;
+      leftAt.current = null;
+      if (away >= PAUSE_MS) {
+        // wie frisch geoeffnet
+        openedAt.current = Date.now();
+        if (pending.current) reloadIfIdle().catch(() => {});
+      }
+      check();
     });
     return () => sub.remove();
-  }, []);
+  }, [reloadIfIdle]);
 }

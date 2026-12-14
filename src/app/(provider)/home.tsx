@@ -1,6 +1,6 @@
 // Home der Dienstleister: oben die Tagesliste (heute oder der in der Woche angetippte Tag), darunter die Woche. Aenderungen werden gesammelt,
 // mit "Speichern" fuer alle Dienstleister gesichert und mit "Veroeffentlichen" an die Kunden gegeben.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -70,7 +70,7 @@ export default function ProviderHome() {
   const router = useRouter();
   const { colors } = useTheme();
   const { session } = useAuth();
-  const params = useLocalSearchParams<{ week?: string }>();
+  const params = useLocalSearchParams<{ week?: string; t?: string }>();
   const [monday, setMonday] = useState<string | null>(null);
   const [today, setToday] = useState<DayData | null>(null);
   // In der Woche angetippter Tag. null: von selbst der heutige (am Wochenende der naechste Betriebstag)
@@ -92,17 +92,28 @@ export default function ProviderHome() {
   // Aus der Urlaubsuebersicht direkt zu einer Woche springen
   useEffect(() => {
     if (params.week) setMonday(mondayIso(params.week));
-  }, [params.week]);
+    // t: derselbe Urlaub noch einmal angetippt springt wieder hin
+  }, [params.week, params.t]);
 
-  // Wird die App wieder geoeffnet, zaehlt wieder das aktuelle Datum
+  // Wird die App wieder geoeffnet, zaehlt wieder das aktuelle Datum. Nur kurz die Mitteilungen
+  // herunterziehen zaehlt nicht, sonst springt die gewaehlte Woche weg.
+  const left = useRef(false);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
+      if (state === 'background') left.current = true;
+      if (state !== 'active' || !left.current) return;
+      left.current = false;
       setPicked(null);
       setMonday(null);
     });
     return () => sub.remove();
   }, []);
+
+  // Beim schnellen Blaettern darf eine spaete Antwort zur alten Wahl nichts ueberschreiben
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
+  const mondayRef = useRef(monday);
+  mondayRef.current = monday;
 
   const loadDay = useCallback(async () => {
     const { data: home, error } = await supabase.rpc('home_day');
@@ -113,7 +124,7 @@ export default function ProviderHome() {
       supabase.rpc('trip_candidates', { p_day: day, p_direction: 'afternoon' }),
       supabase.from('trips').select('direction, state, is_test').eq('day', day),
     ]);
-    if (m.error || a.error || t.error) return;
+    if (m.error || a.error || t.error || pickedRef.current !== picked) return;
     setToday({ day, morning: m.data as Cand[], afternoon: a.data as Cand[], trips: t.data as DayData['trips'] });
     setMonday((current) => current ?? mondayIso(day));
   }, [picked]);
@@ -134,7 +145,7 @@ export default function ProviderHome() {
       supabase.from('week_entries').select('day').eq('published', false),
       supabase.from('day_drivers').select('day, driver').gte('day', monday).lte('day', friday),
     ]);
-    if (p.error || d.error || n.error) return;
+    if (p.error || d.error || n.error || mondayRef.current !== monday) return;
     const rows = p.data as PlanRow[];
     update((current) => dropDone(current, rows, weekDays(monday)));
     setWeek({

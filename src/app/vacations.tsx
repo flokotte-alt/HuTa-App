@@ -79,7 +79,7 @@ export default function Vacations() {
                 hint={isNew(v) ? 'neu eingetragen' : undefined}
                 onPress={() => {
                   const target = v.date_from > iso(new Date()) ? v.date_from : iso(new Date());
-                  router.dismissTo(`/(provider)/home?week=${target}`);
+                  router.dismissTo(`/(provider)/home?week=${target}&t=${Date.now()}`);
                 }}
               />
             ))}

@@ -29,6 +29,10 @@ function Screens() {
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        {/* Die Startweiche leitet nur weiter: ohne Schiebe-Effekt beim Oeffnen und Anmelden */}
+        {['index', 'login', 'consent', 'set-password', '(provider)', '(customer)'].map((name) => (
+          <Stack.Screen key={name} name={name} options={{ animation: 'none' }} />
+        ))}
         <Stack.Screen name="trip" options={{ ...header, title: 'Fahrt' }} />
         <Stack.Screen name="customer" options={{ ...header, title: 'Kunde' }} />
         <Stack.Screen name="dog" options={{ ...header, title: 'Hund' }} />

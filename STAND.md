@@ -24,6 +24,8 @@ Nachtrag 14.12. (6): Wochen umschaltbar. Testhund heisst jetzt "Milla" (Regeln i
 
 Letztes OTA am 14.12.: Gruppe `b11d7b11-abf1-4e80-9054-1593d5ec81e4` (eigene Zeile, Wochen umschaltbar). Auf den Handys noch zu prüfen.
 
+Nachtrag 14.12. (7): Kompletter Bug-Test (Code, Datenbank mit zurueckgerolltem Probelauf, alle Seiten in der Web-Vorschau). Behoben: Wisch-Effekt beim Oeffnen, Update-Neustart mitten in der Bedienung, falsche Woche beim schnellen Blaettern, Zuruecksetzen der Woche durch Mitteilungsleiste, zweiter Sprung aus der Urlaubsuebersicht, haengende Navi-Fehlermeldung, "zu" an vergangenen Schliesstagen (Kunden), geleerte E-Mail, unbekannte Links. Florians Konto ist wieder Dienstleister, Testkunde ohne Zugang, Testwochen geloescht. Auf dem Geraet noch nicht geprueft.
+
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
 Sitzungsende 07.12.: Alles committet und gepusht, alle App-Änderungen als OTA für 0.4.0 verschickt.

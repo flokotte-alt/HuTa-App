@@ -37,7 +37,7 @@ export default function Settings() {
         <Divider />
         <LinkRow title="Schließzeiten" hint="Wann die Hundetagesstätte zu hat" icon="calendar-outline" onPress={() => router.push('/closures')} />
         <Divider />
-        <LinkRow title="Stationen" hint="Abholstationen, Start und Ziel" icon="location-outline" onPress={() => router.push('/stations')} />
+        <LinkRow title="Stationen" hint="Abholstationen und Ziele der Fahrten" icon="location-outline" onPress={() => router.push('/stations')} />
         <Divider />
         <LinkRow
           title="Standardwerte"
