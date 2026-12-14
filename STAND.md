@@ -14,7 +14,7 @@ geprüft. Urlaub: Kunden sehen kein U, der Hund bleibt stehen, bis er ausgetrage
 "Test Kunde" verknüpft (zurück: `profiles.role = 'provider'`, `customers.user_id = null`). "Testhund" steht bis 25.12.
 veröffentlicht als Selbstabholung in der Woche (diese `week_entries` danach löschen).
 
-Nachtrag 14.12. (3): In der Routenplanung lassen sich Stopps und einzelne Hunde nur für diese Fahrt entfernen. Noch nicht getestet.
+Nachtrag 14.12. (3): In der Routenplanung lassen sich Stopps und einzelne Hunde nur für diese Fahrt entfernen. Noch nicht getestet. Mit der Kundenansicht als OTA verschickt (Gruppe `9fa5896d-34e2-4fe1-9f18-e096a803df7a`).
 
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
