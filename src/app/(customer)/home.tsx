@@ -1,6 +1,6 @@
-// Home der Kunden: oben die laufende Fahrt und Schliesszeiten, darunter diese und die kommende Woche (nur lesen).
-// Der eigene Hund steht in jeder Spalte oben, ist gruen und zeigt kurz, wo er morgens und nachmittags geholt und
-// gebracht wird. Antippen zeigt den Tag ausfuehrlich.
+// Home der Kunden: oben die laufende Fahrt und Schliesszeiten, darunter die Woche (nur lesen), umschaltbar auf die naechste.
+// Der eigene Hund hat eine eigene, groessere Zeile (gruen) mit dem Ort fuer morgens und nachmittags, darunter die
+// anderen Hunde. Antippen zeigt den eigenen Tag ausfuehrlich.
 // Alles zeigt nur den veroeffentlichten Stand.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
@@ -50,6 +50,8 @@ const names = (rows: TripRow[]) => rows.map((r) => r.dog_name).join(' und ');
 export default function CustomerHome() {
   const [trips, setTrips] = useState<TripRow[]>([]);
   const [weeks, setWeeks] = useState<Week[] | null>(null);
+  // 0 = diese Woche, 1 = naechste
+  const [offset, setOffset] = useState(0);
   const [closures, setClosures] = useState<Closure[]>([]);
   const [dogs, setDogs] = useState<string[] | null>(null);
   const [updated, setUpdated] = useState<string | null>(null);
@@ -106,11 +108,10 @@ export default function CustomerHome() {
       ) : (
         <>
           {updated && <Updated at={updated} />}
-          {weeks.map((week, i) => (
-            <WeekCard key={week.monday} title={i === 0 ? 'Diese Woche' : 'Nächste Woche'} week={week} closed={closed} onDetail={setDetail} />
-          ))}
+          <WeekSwitch value={offset} onChange={setOffset} />
+          <WeekCard week={weeks[offset]} dogs={dogs ?? []} closed={closed} onDetail={setDetail} />
           <T small muted center>
-            Tippe auf deinen Hund für die Einzelheiten.
+            Tippe auf einen Tag in deiner Zeile für alle Einzelheiten.
           </T>
         </>
       )}
@@ -133,15 +134,34 @@ function Updated({ at }: { at: string }) {
   );
 }
 
-// Montag bis Freitag in Spalten. Je Tag zuerst die eigenen Hunde, dann die anderen nach Namen.
+function WeekSwitch({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card }}>
+      {['Diese Woche', 'Nächste Woche'].map((title, i) => (
+        <Pressable
+          key={title}
+          accessibilityRole="button"
+          accessibilityState={{ selected: value === i }}
+          onPress={() => onChange(i)}
+          style={{ flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: value === i ? colors.primary : 'transparent' }}
+        >
+          <Text style={{ color: value === i ? colors.onPrimary : colors.text, fontSize: 15, fontWeight: '700' }}>{title}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+// Montag bis Freitag in Spalten: oben je eigenem Hund eine Zeile, darunter die anderen nach Namen.
 function WeekCard({
-  title,
   week,
+  dogs,
   closed,
   onDetail,
 }: {
-  title: string;
   week: Week;
+  dogs: string[];
   closed: (day: string) => boolean;
   onDetail: (place: Place) => void;
 }) {
@@ -149,80 +169,106 @@ function WeekCard({
   const { fontScale } = useWindowDimensions();
   const today = iso(new Date());
   const days = Array.from({ length: 5 }, (_, i) => iso(addDays(parseIso(week.monday), i)));
+  const cell = { flex: 1, marginHorizontal: 2 } as const;
+  const row = { flexDirection: 'row', paddingHorizontal: 4 } as const;
 
   return (
     <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 8 }}>
-        <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 19, fontWeight: '800', flexGrow: 1 }}>
-          {title}
-        </Text>
-        <Text style={{ color: colors.muted, fontSize: 13 }}>
+        <Text accessibilityRole="header" style={{ color: colors.muted, fontSize: 13, fontWeight: '600', flexGrow: 1, textAlign: 'center' }}>
           KW {weekNo(parseIso(week.monday))} · {shortDate(parseIso(days[0]))} bis {shortDate(parseIso(days[4]))}
         </Text>
       </View>
-      <View style={{ flexDirection: 'row', paddingHorizontal: 2, paddingBottom: 8 }}>
+
+      <View style={row}>
         {days.map((day) => {
           const isToday = day === today;
-          const list = week.rows
-            .filter((r) => r.day === day)
-            .sort((a, b) => Number(b.own) - Number(a.own) || a.dog_name.localeCompare(b.dog_name));
           return (
-            <View
-              key={day}
-              style={{ flex: 1, marginHorizontal: 1, borderRadius: 10, paddingBottom: 4, backgroundColor: isToday ? colors.primarySoft : 'transparent' }}
-            >
-              <View style={{ alignItems: 'center', paddingVertical: 6, borderRadius: 10, backgroundColor: isToday ? colors.primary : 'transparent' }}>
-                <Text style={{ color: isToday ? colors.onPrimary : colors.muted, fontSize: 12, fontWeight: '600' }}>{shortDay(parseIso(day))}</Text>
-                <Text style={{ color: isToday ? colors.onPrimary : colors.text, fontSize: 17, fontWeight: '800' }}>{parseIso(day).getDate()}.</Text>
-              </View>
-              <View style={{ paddingHorizontal: 1, paddingTop: 4, gap: 4 }}>
-                {list.length === 0 && (
-                  <Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center', paddingTop: 6 }}>{closed(day) ? 'zu' : '–'}</Text>
-                )}
-                {list.map((r) => {
-                  const cancelled = r.status === 'cancelled_billed';
-                  const color = cancelled ? colors.cancelledText : r.own ? colors.onOwn : colors.text;
-                  const place = r.own ? week.places.find((x) => x.day === r.day && x.dog_name === r.dog_name) : undefined;
-                  const morning = place && !cancelled ? shortPlace(place.morning_handover, place.morning_station) : null;
-                  const afternoon = place && !cancelled ? shortPlace(place.afternoon_handover, place.afternoon_station) : null;
-                  return (
-                    <Pressable
-                      key={r.dog_name + String(r.own)}
-                      accessible
-                      accessibilityRole={place ? 'button' : undefined}
-                      accessibilityLabel={`${r.dog_name}${r.own ? ', dein Hund' : ''}${cancelled ? ', abgesagt' : ''}${
-                        morning ? `, morgens ${morning}, nachmittags ${afternoon}` : ''
-                      }`}
-                      disabled={!place}
-                      onPress={() => place && onDetail(place)}
-                      style={({ pressed }) => ({
-                        minHeight: (r.own ? 36 : 30) * Math.max(1, fontScale),
-                        borderRadius: 8,
-                        backgroundColor: cancelled ? colors.cancelledBg : r.own ? colors.own : colors.bg,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        paddingVertical: morning ? 5 : 0,
-                        opacity: pressed ? 0.7 : 1,
-                      })}
-                    >
-                      <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.75}
-                        style={{ color, fontSize: r.dog_name.length > 7 ? 11.5 : 13, fontWeight: r.own ? '800' : '500', textDecorationLine: cancelled ? 'line-through' : 'none' }}
-                      >
-                        {r.dog_name}
-                      </Text>
-                      {morning && (
+            <View key={day} style={[cell, { alignItems: 'center', paddingVertical: 6, borderRadius: 10, backgroundColor: isToday ? colors.primary : 'transparent' }]}>
+              <Text style={{ color: isToday ? colors.onPrimary : colors.muted, fontSize: 12, fontWeight: '600' }}>{shortDay(parseIso(day))}</Text>
+              <Text style={{ color: isToday ? colors.onPrimary : colors.text, fontSize: 17, fontWeight: '800' }}>{parseIso(day).getDate()}.</Text>
+            </View>
+          );
+        })}
+      </View>
+
+      {dogs.map((dog) => (
+        <View key={dog}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4 }}>
+            <Ionicons name="paw" size={15} color={colors.own} />
+            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{dog}</Text>
+          </View>
+          <View style={row}>
+            {days.map((day) => {
+              const entry = week.rows.find((r) => r.own && r.day === day && r.dog_name === dog);
+              const place = week.places.find((x) => x.day === day && x.dog_name === dog);
+              const cancelled = entry?.status === 'cancelled_billed';
+              const there = !!entry && !cancelled;
+              const color = there ? colors.onOwn : colors.cancelledText;
+              const morning = there && place ? shortPlace(place.morning_handover, place.morning_station) : null;
+              const afternoon = there && place ? shortPlace(place.afternoon_handover, place.afternoon_station) : null;
+              return (
+                <Pressable
+                  key={day}
+                  accessible
+                  accessibilityRole={place ? 'button' : undefined}
+                  accessibilityLabel={`${dog}, ${dayLabel(parseIso(day))}: ${
+                    there ? `dabei${morning ? `, morgens ${morning}, nachmittags ${afternoon}` : ''}` : cancelled ? 'abgesagt' : 'nicht dabei'
+                  }`}
+                  disabled={!place}
+                  onPress={() => place && onDetail(place)}
+                  style={({ pressed }) => [
+                    cell,
+                    {
+                      minHeight: 92 * Math.max(1, fontScale),
+                      borderRadius: 10,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingVertical: 6,
+                      paddingHorizontal: 1,
+                      backgroundColor: there ? colors.own : cancelled ? colors.cancelledBg : colors.bg,
+                      opacity: pressed ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  {there ? (
+                    <>
+                      <Short icon="sunny" value={morning ?? 'dabei'} color={color} />
+                      {afternoon !== null && (
                         <>
-                          <Short label="morgens" value={morning} color={color} />
-                          <Short label="nachm." value={afternoon!} color={color} />
+                          <View style={{ height: 1, alignSelf: 'stretch', marginHorizontal: 8, marginVertical: 5, backgroundColor: color, opacity: 0.35 }} />
+                          <Short icon="moon" value={afternoon} color={color} />
                         </>
                       )}
-                    </Pressable>
-                  );
-                })}
-              </View>
+                    </>
+                  ) : (
+                    <Text style={{ color: colors.cancelledText, fontSize: 11 }}>{cancelled ? 'abgesagt' : closed(day) ? 'zu' : '–'}</Text>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ))}
+
+      <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '600', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4, borderTopWidth: 0 }}>
+        Auch dabei
+      </Text>
+      <View style={[row, { paddingBottom: 8 }]}>
+        {days.map((day) => {
+          const others = week.rows.filter((r) => !r.own && r.day === day).sort((a, b) => a.dog_name.localeCompare(b.dog_name));
+          return (
+            <View key={day} style={[cell, { gap: 3 }]}>
+              {others.length === 0 && (
+                <Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center' }}>{closed(day) ? 'zu' : '–'}</Text>
+              )}
+              {others.map((r) => (
+                <View key={r.dog_name} style={{ minHeight: 26 * Math.max(1, fontScale), borderRadius: 6, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: colors.muted, fontSize: r.dog_name.length > 7 ? 11 : 12.5 }}>
+                    {r.dog_name}
+                  </Text>
+                </View>
+              ))}
             </View>
           );
         })}
@@ -246,10 +292,10 @@ const shortPlace = (handover: Handover, station: string | null) => {
   return station.replace(/\s+\d+\s*[a-z]?$/i, '').replace(/(s)traße\b/gi, '$1tr.');
 };
 
-function Short({ label, value, color }: { label: string; value: string; color: string }) {
+function Short({ icon, value, color }: { icon: 'sunny' | 'moon'; value: string; color: string }) {
   return (
-    <View style={{ alignItems: 'center', alignSelf: 'stretch', marginTop: 3, paddingHorizontal: 1 }}>
-      <Text style={{ color, fontSize: 9, opacity: 0.8 }}>{label}</Text>
+    <View style={{ alignItems: 'center', alignSelf: 'stretch' }}>
+      <Ionicons name={icon} size={11} color={color} style={{ opacity: 0.85 }} />
       <Text numberOfLines={3} style={{ color, fontSize: 10.5, lineHeight: 13, fontWeight: '700', textAlign: 'center' }}>
         {value}
       </Text>

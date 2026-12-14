@@ -18,6 +18,10 @@ Nachtrag 14.12. (3): In der Routenplanung lassen sich Stopps und einzelne Hunde 
 
 Nachtrag 14.12. (4): Kundenansicht: Morgens/Nachmittags kurz beim eigenen Hund in der Wochenliste, Antippen zeigt den Tag ausführlich (eigener Block entfallen).
 
+Nachtrag 14.12. (5): Letztes OTA Gruppe `3b0aeda6-f6fe-4faa-aeb3-85265d294c8a`. Danach auf Florians Wunsch: eigener Hund in eigener, groesserer Zeile, andere darunter unter "Auch dabei".
+
+Nachtrag 14.12. (6): Wochen umschaltbar. Testhund heisst jetzt "Milla" (Regeln im Profil: frueh Annenstrasse 2, nachmittags Wohnung, mittwochs frueh Wohnung und nachmittags Jacobistrasse 5; in der Woche nur bis 22.12. veroeffentlicht). Milla erscheint beim Planen mit Stopp: dort bei Bedarf entfernen.
+
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
 Sitzungsende 07.12.: Alles committet und gepusht, alle App-Änderungen als OTA für 0.4.0 verschickt.
