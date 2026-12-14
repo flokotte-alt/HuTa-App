@@ -22,6 +22,8 @@ Nachtrag 14.12. (5): Letztes OTA Gruppe `3b0aeda6-f6fe-4faa-aeb3-85265d294c8a`. 
 
 Nachtrag 14.12. (6): Wochen umschaltbar. Testhund heisst jetzt "Milla" (Regeln im Profil: frueh Annenstrasse 2, nachmittags Wohnung, mittwochs frueh Wohnung und nachmittags Jacobistrasse 5; in der Woche nur bis 22.12. veroeffentlicht). Milla erscheint beim Planen mit Stopp: dort bei Bedarf entfernen.
 
+Letztes OTA am 14.12.: Gruppe `b11d7b11-abf1-4e80-9054-1593d5ec81e4` (eigene Zeile, Wochen umschaltbar). Auf den Handys noch zu prüfen.
+
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
 Sitzungsende 07.12.: Alles committet und gepusht, alle App-Änderungen als OTA für 0.4.0 verschickt.
