@@ -1,12 +1,13 @@
 // Home der Kunden: oben die laufende Fahrt und Schliesszeiten, darunter diese und die kommende Woche (nur lesen).
-// Der eigene Hund steht in jeder Spalte oben und ist gruen. Darunter, wo er geholt und gebracht wird.
+// Der eigene Hund steht in jeder Spalte oben, ist gruen und zeigt kurz, wo er morgens und nachmittags geholt und
+// gebracht wird. Antippen zeigt den Tag ausfuehrlich.
 // Alles zeigt nur den veroeffentlichten Stand.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CustomerMap } from '@/components/CustomerMap';
-import { Badge, Btn, Card, Grow, H2, IconBtn, Row, Screen, Spinner, T } from '@/components/ui';
-import { addDays, currentWeekMonday, iso, parseIso, rangeLabel, shortDate, shortDay, timeLabel, weekNo } from '@/lib/dates';
+import { Badge, Btn, Card, Grow, H2, Row, Screen, Sheet, Spinner, T } from '@/components/ui';
+import { addDays, currentWeekMonday, dayLabel, iso, parseIso, rangeLabel, shortDate, shortDay, timeLabel, weekNo } from '@/lib/dates';
 import { notify } from '@/lib/dialog';
 import { useLive } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
@@ -42,8 +43,6 @@ type Place = {
 type Handover = 'station' | 'apartment' | 'self';
 type Closure = { id: string; date_from: string; date_to: string; note: string | null };
 
-const PLACES_SHORT = 3;
-
 type Week = { monday: string; rows: WeekRow[]; places: Place[] };
 
 const names = (rows: TripRow[]) => rows.map((r) => r.dog_name).join(' und ');
@@ -54,6 +53,8 @@ export default function CustomerHome() {
   const [closures, setClosures] = useState<Closure[]>([]);
   const [dogs, setDogs] = useState<string[] | null>(null);
   const [updated, setUpdated] = useState<string | null>(null);
+  // Angetippter Tag des eigenen Hundes
+  const [detail, setDetail] = useState<Place | null>(null);
 
   const load = useCallback(async () => {
     // Diese und die kommende Woche (mehr gibt die Datenbank Kunden nicht)
@@ -106,11 +107,14 @@ export default function CustomerHome() {
         <>
           {updated && <Updated at={updated} />}
           {weeks.map((week, i) => (
-            <WeekCard key={week.monday} title={i === 0 ? 'Diese Woche' : 'Nächste Woche'} week={week} closed={closed} />
+            <WeekCard key={week.monday} title={i === 0 ? 'Diese Woche' : 'Nächste Woche'} week={week} closed={closed} onDetail={setDetail} />
           ))}
-          <Places places={weeks.flatMap((w) => w.places)} severalDogs={(dogs?.length ?? 0) > 1} />
+          <T small muted center>
+            Tippe auf deinen Hund für die Einzelheiten.
+          </T>
         </>
       )}
+      <DayDetail place={detail} onClose={() => setDetail(null)} />
     </Screen>
   );
 }
@@ -130,7 +134,17 @@ function Updated({ at }: { at: string }) {
 }
 
 // Montag bis Freitag in Spalten. Je Tag zuerst die eigenen Hunde, dann die anderen nach Namen.
-function WeekCard({ title, week, closed }: { title: string; week: Week; closed: (day: string) => boolean }) {
+function WeekCard({
+  title,
+  week,
+  closed,
+  onDetail,
+}: {
+  title: string;
+  week: Week;
+  closed: (day: string) => boolean;
+  onDetail: (place: Place) => void;
+}) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const today = iso(new Date());
@@ -168,29 +182,44 @@ function WeekCard({ title, week, closed }: { title: string; week: Week; closed: 
                 {list.map((r) => {
                   const cancelled = r.status === 'cancelled_billed';
                   const color = cancelled ? colors.cancelledText : r.own ? colors.onOwn : colors.text;
+                  const place = r.own ? week.places.find((x) => x.day === r.day && x.dog_name === r.dog_name) : undefined;
+                  const morning = place && !cancelled ? shortPlace(place.morning_handover, place.morning_station) : null;
+                  const afternoon = place && !cancelled ? shortPlace(place.afternoon_handover, place.afternoon_station) : null;
                   return (
-                    <View
+                    <Pressable
                       key={r.dog_name + String(r.own)}
                       accessible
-                      accessibilityLabel={`${r.dog_name}${r.own ? ', dein Hund' : ''}${cancelled ? ', abgesagt' : ''}`}
-                      style={{
+                      accessibilityRole={place ? 'button' : undefined}
+                      accessibilityLabel={`${r.dog_name}${r.own ? ', dein Hund' : ''}${cancelled ? ', abgesagt' : ''}${
+                        morning ? `, morgens ${morning}, nachmittags ${afternoon}` : ''
+                      }`}
+                      disabled={!place}
+                      onPress={() => place && onDetail(place)}
+                      style={({ pressed }) => ({
                         minHeight: (r.own ? 36 : 30) * Math.max(1, fontScale),
                         borderRadius: 8,
                         backgroundColor: cancelled ? colors.cancelledBg : r.own ? colors.own : colors.bg,
                         alignItems: 'center',
                         justifyContent: 'center',
-                        paddingHorizontal: 0,
-                      }}
+                        paddingVertical: morning ? 5 : 0,
+                        opacity: pressed ? 0.7 : 1,
+                      })}
                     >
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
                         minimumFontScale={0.75}
-                        style={{ color, fontSize: r.dog_name.length > 7 ? 11.5 : 13, fontWeight: r.own ? '800' : '500',textDecorationLine: cancelled ? 'line-through' : 'none' }}
+                        style={{ color, fontSize: r.dog_name.length > 7 ? 11.5 : 13, fontWeight: r.own ? '800' : '500', textDecorationLine: cancelled ? 'line-through' : 'none' }}
                       >
                         {r.dog_name}
                       </Text>
-                    </View>
+                      {morning && (
+                        <>
+                          <Short label="morgens" value={morning} color={color} />
+                          <Short label="nachm." value={afternoon!} color={color} />
+                        </>
+                      )}
+                    </Pressable>
                   );
                 })}
               </View>
@@ -209,50 +238,53 @@ const placeText = (period: 'morning' | 'afternoon', handover: Handover, station:
   return `Abholstation ${station ?? 'noch offen'}`;
 };
 
-// Die eigenen Tage ab heute, mit Ort fuer morgens und nachmittags. Erst die naechsten, der Rest auf Wunsch.
-function Places({ places, severalDogs }: { places: Place[]; severalDogs: boolean }) {
-  const { colors } = useTheme();
-  const [all, setAll] = useState(false);
-  const today = iso(new Date());
-  const upcoming = places.filter((p) => p.day >= today);
-  if (upcoming.length === 0) return null;
-  const shown = all ? upcoming : upcoming.slice(0, PLACES_SHORT);
-  const line = (icon: 'sunny-outline' | 'moon-outline', text: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-      <Ionicons name={icon} size={16} color={colors.primary} style={{ marginTop: 2 }} />
-      <Grow>
-        <T>{text}</T>
-      </Grow>
+// Kurzform fuer die schmale Spalte: Strasse ohne Hausnummer, "Strasse" abgekuerzt
+const shortPlace = (handover: Handover, station: string | null) => {
+  if (handover === 'apartment') return 'Wohnung';
+  if (handover === 'self') return 'selbst';
+  if (!station) return 'offen';
+  return station.replace(/\s+\d+\s*[a-z]?$/i, '').replace(/(s)traße\b/gi, '$1tr.');
+};
+
+function Short({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <View style={{ alignItems: 'center', alignSelf: 'stretch', marginTop: 3, paddingHorizontal: 1 }}>
+      <Text style={{ color, fontSize: 9, opacity: 0.8 }}>{label}</Text>
+      <Text numberOfLines={3} style={{ color, fontSize: 10.5, lineHeight: 13, fontWeight: '700', textAlign: 'center' }}>
+        {value}
+      </Text>
     </View>
   );
-  return (
+}
+
+// Ein Tag des eigenen Hundes ausfuehrlich
+function DayDetail({ place, onClose }: { place: Place | null; onClose: () => void }) {
+  const { colors } = useTheme();
+  const line = (icon: 'sunny-outline' | 'moon-outline', title: string, text: string) => (
     <Card>
-      <H2>Holen und Bringen</H2>
-      {shown.map((p, i) => (
-        <View key={p.day + p.dog_name} style={{ flexDirection: 'row', gap: 12, paddingTop: 10, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
-          <View style={{ minWidth: 52, alignItems: 'center' }}>
-            <Text style={{ color: p.day === today ? colors.primary : colors.muted, fontSize: 12, fontWeight: '700' }}>
-              {p.day === today ? 'heute' : shortDay(parseIso(p.day))}
-            </Text>
-            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{shortDate(parseIso(p.day))}</Text>
-          </View>
-          <View style={{ flex: 1, gap: 4 }}>
-            {severalDogs && <T bold>{p.dog_name}</T>}
-            {p.status === 'cancelled_billed' ? (
-              <T muted>Abgesagt</T>
-            ) : (
-              <>
-                {line('sunny-outline', placeText('morning', p.morning_handover, p.morning_station, p.dog_name))}
-                {line('moon-outline', placeText('afternoon', p.afternoon_handover, p.afternoon_station, p.dog_name))}
-              </>
-            )}
-          </View>
-        </View>
-      ))}
-      {upcoming.length > PLACES_SHORT && (
-        <Btn kind="ghost" small title={all ? 'Weniger anzeigen' : 'Alle Tage anzeigen'} onPress={() => setAll(!all)} />
-      )}
+      <Row>
+        <Ionicons name={icon} size={24} color={colors.primary} />
+        <Grow>
+          <T small muted>
+            {title}
+          </T>
+          <T bold>{text}</T>
+        </Grow>
+      </Row>
     </Card>
+  );
+  return (
+    <Sheet visible={!!place} onClose={onClose} title={place ? `${place.dog_name}, ${dayLabel(parseIso(place.day))}` : ''}>
+      {place &&
+        (place.status === 'cancelled_billed' ? (
+          <T>Dieser Tag ist abgesagt.</T>
+        ) : (
+          <>
+            {line('sunny-outline', 'Morgens', placeText('morning', place.morning_handover, place.morning_station, place.dog_name))}
+            {line('moon-outline', 'Nachmittags', placeText('afternoon', place.afternoon_handover, place.afternoon_station, place.dog_name))}
+          </>
+        ))}
+    </Sheet>
   );
 }
 

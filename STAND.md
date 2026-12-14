@@ -16,6 +16,8 @@ veröffentlicht als Selbstabholung in der Woche (diese `week_entries` danach lö
 
 Nachtrag 14.12. (3): In der Routenplanung lassen sich Stopps und einzelne Hunde nur für diese Fahrt entfernen. Noch nicht getestet. Mit der Kundenansicht als OTA verschickt (Gruppe `9fa5896d-34e2-4fe1-9f18-e096a803df7a`).
 
+Nachtrag 14.12. (4): Kundenansicht: Morgens/Nachmittags kurz beim eigenen Hund in der Wochenliste, Antippen zeigt den Tag ausführlich (eigener Block entfallen).
+
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
 Sitzungsende 07.12.: Alles committet und gepusht, alle App-Änderungen als OTA für 0.4.0 verschickt.
