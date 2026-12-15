@@ -1,4 +1,4 @@
-// Home der Kunden: oben die laufende Fahrt und Schliesszeiten, darunter die Woche (nur lesen), umschaltbar auf die naechste.
+// Home der Kunden (mit Fahrer je Tag unter dem Datum): oben die laufende Fahrt und Schliesszeiten, darunter die Woche (nur lesen), umschaltbar auf die naechste.
 // Der eigene Hund hat eine eigene, groessere Zeile (gruen) mit dem Ort fuer morgens und nachmittags, darunter die
 // anderen Hunde. Antippen zeigt den eigenen Tag ausfuehrlich.
 // Alles zeigt nur den veroeffentlichten Stand.
@@ -43,7 +43,7 @@ type Place = {
 type Handover = 'station' | 'apartment' | 'self';
 type Closure = { id: string; date_from: string; date_to: string; note: string | null };
 
-type Week = { monday: string; rows: WeekRow[]; places: Place[] };
+type Week = { monday: string; rows: WeekRow[]; places: Place[]; drivers: Record<string, string> };
 
 const names = (rows: TripRow[]) => rows.map((r) => r.dog_name).join(' und ');
 
@@ -68,16 +68,23 @@ export default function CustomerHome() {
       supabase.rpc('my_dogs'),
       supabase.from('app_settings').select('value').eq('key', 'published_at').maybeSingle(),
       ...mondays.map((p_monday) =>
-        Promise.all([supabase.rpc('customer_week', { p_monday }), supabase.rpc('my_week_places', { p_monday })]),
+        Promise.all([supabase.rpc('customer_week', { p_monday }), supabase.rpc('my_week_places', { p_monday }), supabase.rpc('my_week_drivers', { p_monday })]),
       ),
     ] as const);
     if (!t.error) setTrips((t.data as TripRow[]) ?? []);
     if (!c.error) setClosures((c.data as Closure[]) ?? []);
     if (!d.error) setDogs(((d.data as { name: string }[]) ?? []).map((x) => x.name));
     if (!u.error) setUpdated((u.data as { value: string } | null)?.value ?? null);
-    const loaded = w as unknown as [{ data: unknown; error: unknown }, { data: unknown }][];
+    const loaded = w as unknown as [{ data: unknown; error: unknown }, { data: unknown }, { data: unknown }][];
     if (loaded.every(([week]) => !week.error)) {
-      setWeeks(loaded.map(([week, places], i) => ({ monday: mondays[i], rows: (week.data as WeekRow[]) ?? [], places: (places.data as Place[]) ?? [] })));
+      setWeeks(
+        loaded.map(([week, places, drivers], i) => ({
+          monday: mondays[i],
+          rows: (week.data as WeekRow[]) ?? [],
+          places: (places.data as Place[]) ?? [],
+          drivers: Object.fromEntries(((drivers.data as { day: string; driver: string }[]) ?? []).map((d) => [d.day, d.driver])),
+        })),
+      );
     }
   }, []);
 
@@ -188,6 +195,12 @@ function WeekCard({
             <View key={day} style={[cell, { alignItems: 'center', paddingVertical: 6, borderRadius: 10, backgroundColor: isToday ? colors.primary : 'transparent' }]}>
               <Text style={{ color: isToday ? colors.onPrimary : colors.muted, fontSize: 12, fontWeight: '600' }}>{shortDay(parseIso(day))}</Text>
               <Text style={{ color: isToday ? colors.onPrimary : colors.text, fontSize: 17, fontWeight: '800' }}>{parseIso(day).getDate()}.</Text>
+              {week.drivers[day] && !closed(day) ? (
+                <View accessible accessibilityLabel={`Es fährt ${week.drivers[day]}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 2 }}>
+                  <Ionicons name="car-outline" size={11} color={isToday ? colors.onPrimary : colors.muted} />
+                  <Text style={{ color: isToday ? colors.onPrimary : colors.muted, fontSize: 11, fontWeight: '600' }}>{week.drivers[day]}</Text>
+                </View>
+              ) : null}
             </View>
           );
         })}

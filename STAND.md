@@ -28,6 +28,8 @@ Nachtrag 14.12. (7): Kompletter Bug-Test (Code, Datenbank mit zurueckgerolltem P
 
 Letztes OTA am 14.12. (nach dem Bug-Test): Gruppe `d9a4b3b5-79f5-4535-b228-131809442160`. Auf den Handys noch zu pruefen: kein Wisch-Effekt beim Oeffnen.
 
+Nachtrag 15.12.: Kunden sehen unter jedem Datum, wer faehrt (Sindy oder Flo; Migration 0017, Funktion my_week_drivers, beruecksichtigt Abweichungen aus day_drivers sofort, ohne Veroeffentlichen).
+
 ## Beim nächsten Mal zuerst (Claude: Florian diese Liste direkt zeigen)
 
 Sitzungsende 07.12.: Alles committet und gepusht, alle App-Änderungen als OTA für 0.4.0 verschickt.
